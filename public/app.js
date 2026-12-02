@@ -136,7 +136,28 @@ function initHome() {
   const roomFromUrl = (urlParams.get('room') || '').trim().toUpperCase();
   if (roomFromUrl) {
     $('#input-room-code').value = roomFromUrl;
+    $('#invite-room-code').textContent = roomFromUrl;
+    $('#invite-banner').classList.remove('hidden');
+    $('#btn-join-room').classList.remove('btn-secondary');
+    $('#btn-join-room').classList.add('btn-primary');
+    $('#btn-create-room').classList.remove('btn-primary');
+    $('#btn-create-room').classList.add('btn-ghost');
+    setTimeout(() => $('#input-name').focus(), 150);
   }
+
+  // Enter key shortcuts
+  $('#input-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      if ($('#input-room-code').value.trim()) $('#btn-join-room').click();
+      else $('#btn-create-room').click();
+    }
+  });
+  $('#input-room-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('#btn-join-room').click();
+  });
+  $('#input-custom-b').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('#btn-add-custom').click();
+  });
 
   $('#btn-create-room').addEventListener('click', () => {
     const name = $('#input-name').value.trim();
@@ -836,6 +857,10 @@ function renderMrWhiteGuess(panel, room) {
       }
     </div>
   `;
+
+  $('#input-mrwhite-guess')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('#btn-submit-guess')?.click();
+  });
 
   $('#btn-submit-guess')?.addEventListener('click', () => {
     const guess = $('#input-mrwhite-guess').value.trim();

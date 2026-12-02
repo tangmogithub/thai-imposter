@@ -358,6 +358,12 @@ function startNewRound(room) {
     return { error: 'ต้องมีผู้เล่นออนไลน์อย่างน้อย 3 คนขึ้นไปครับ' };
   }
 
+  // Prune disconnected ghost players before dealing roles so nobody offline becomes Imposter
+  room.players = activePlayers;
+  if (!room.players.some((p) => p.id === room.hostId)) {
+    room.hostId = room.players[0].id;
+  }
+
   room.roundNumber += 1;
   room.subRound = 1;
   room.votes = {};
