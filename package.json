@@ -1,0 +1,17 @@
+{
+  "name": "thai-imposter",
+  "version": "1.0.0",
+  "description": "ใครเนียน? (Thai Imposter) - เกมทายคำสายลับบริบทไทย เล่นหลายคนผ่านมือถือ",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": ["imposter", "undercover", "party-game", "thai", "socket.io"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  }
+}

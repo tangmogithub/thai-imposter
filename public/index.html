@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ใครเนียน? — เกมทายคำสายลับฉบับคนไทย</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- ==================== HOME SCREEN ==================== -->
+    <section id="screen-home" class="screen active">
+      <header class="hero">
+        <div class="hero-badge">🇹🇭 Thai Party Word Game</div>
+        <h1 class="hero-title">ใครเนียน<span>?</span></h1>
+        <p class="hero-sub">เกมจับสายลับคำลับบริบทไทย — แจกคำผ่านมือถือทุกคน ไม่ต้องมีคนอดเล่น!</p>
+      </header>
+
+      <div class="card main-card">
+        <div class="field-group">
+          <label class="field-label">เลือกตัวละครของคุณ</label>
+          <div id="avatar-picker" class="avatar-picker"></div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="input-name">ชื่อเล่น</label>
+          <input
+            id="input-name"
+            type="text"
+            class="input-lg"
+            placeholder="เช่น ปาล์ม, มายด์, พี่บิ๊ก..."
+            maxlength="18"
+            autocomplete="off"
+          />
+        </div>
+
+        <button id="btn-create-room" class="btn btn-primary btn-block btn-lg">
+          🎉 สร้างห้องใหม่
+        </button>
+
+        <div class="divider"><span>หรือเข้าห้องเพื่อน</span></div>
+
+        <div class="join-row">
+          <input
+            id="input-room-code"
+            type="text"
+            class="input-lg input-code"
+            placeholder="รหัส 4 ตัว"
+            maxlength="4"
+            autocomplete="off"
+          />
+          <button id="btn-join-room" class="btn btn-secondary btn-lg">
+            เข้าห้อง 🚀
+          </button>
+        </div>
+      </div>
+
+      <details class="card howto-card">
+        <summary>📖 วิธีเล่นแบบเข้าใจใน 10 วิ</summary>
+        <ol class="howto-list">
+          <li><strong>ชาวบ้าน</strong> ทุกคนจะได้คำลับเหมือนกัน (เช่น <em>ขนมจีน</em>)</li>
+          <li><strong>Imposter (สายลับ)</strong> จะได้คำที่คล้ายกัน (เช่น <em>น้ำเงี้ยว</em>) โดยไม่รู้ตัวว่าเป็นสายลับ!</li>
+          <li><strong>Mr. White</strong> (ถ้าเปิดใช้) จะไม่ได้คำอะไรเลย ต้องฟังเพื่อนแล้วเนียนเอาเอง</li>
+          <li>วนกันพูดใบ้ทีละคน ห้ามพูดคำตรงๆ แล้วช่วยกันจับผิดว่า <strong>ใครเนียน?!</strong></li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- ==================== LOBBY SCREEN ==================== -->
+    <section id="screen-lobby" class="screen">
+      <div class="topbar">
+        <button id="btn-leave-lobby" class="btn-icon" title="ออกจากห้อง">← ออก</button>
+        <div class="topbar-title">ห้องรอเล่น</div>
+        <button id="btn-sound-lobby" class="btn-icon sound-toggle" title="เปิด/ปิดเสียง">🔊</button>
+      </div>
+
+      <!-- Room Code Share Card -->
+      <div class="card room-banner">
+        <div class="room-banner-left">
+          <div class="room-label">รหัสห้อง (ส่งให้เพื่อนเลย!)</div>
+          <div id="lobby-room-code" class="room-code-big">----</div>
+        </div>
+        <div class="room-banner-actions">
+          <button id="btn-copy-link" class="btn btn-sm btn-yellow">📋 ก๊อปลิงก์</button>
+          <button id="btn-show-qr" class="btn btn-sm btn-purple">📱 QR Code</button>
+        </div>
+      </div>
+
+      <!-- Players List -->
+      <div class="card">
+        <div class="card-header">
+          <h2>👥 ผู้เล่นในห้อง (<span id="lobby-player-count">0</span>)</h2>
+          <span class="hint-pill">ขั้นต่ำ 3 คน</span>
+        </div>
+        <div id="lobby-players" class="players-grid"></div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="card">
+        <div class="card-header">
+          <h2>🎮 เลือกโหมดการเล่น</h2>
+          <span id="host-only-badge" class="hint-pill">หัวหน้าห้องตั้งค่า</span>
+        </div>
+        <div class="mode-grid">
+          <button id="mode-simple" class="mode-card active" data-mode="simple">
+            <div class="mode-icon">⚡</div>
+            <div class="mode-name">โหมด Simple</div>
+            <div class="mode-desc">แจกคำด่วน + สุ่มคนเริ่มพูด คุยจับผิดกันหน้างานได้เลย ไม่ต้องกดหลายขั้น!</div>
+          </button>
+          <button id="mode-full" class="mode-card" data-mode="full">
+            <div class="mode-icon">🏆</div>
+            <div class="mode-name">โหมด Full Game</div>
+            <div class="mode-desc">จัดคิวพูด + จับเวลา + โหวตคัดออกในเว็บ + Mr. White เดาคำ + นับคะแนน!</div>
+          </button>
+        </div>
+
+        <!-- Role & Timer Settings -->
+        <div class="settings-grid">
+          <div class="setting-item">
+            <div class="setting-label">😈 จำนวน Imposter</div>
+            <div class="stepper">
+              <button class="step-btn" data-setting="imposterCount" data-delta="-1">−</button>
+              <span id="val-imposter">1</span>
+              <button class="step-btn" data-setting="imposterCount" data-delta="1">+</button>
+            </div>
+          </div>
+          <div class="setting-item">
+            <div class="setting-label">🕵️ จำนวน Mr. White</div>
+            <div class="stepper">
+              <button class="step-btn" data-setting="mrWhiteCount" data-delta="-1">−</button>
+              <span id="val-mrwhite">0</span>
+              <button class="step-btn" data-setting="mrWhiteCount" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="full-mode-options" class="full-options hidden">
+          <div class="setting-row">
+            <span class="setting-label">⏱️ เวลาพูดใบ้ต่อคน</span>
+            <select id="select-turn-seconds" class="select-sm">
+              <option value="0">ไม่จับเวลา</option>
+              <option value="30">30 วินาที</option>
+              <option value="45" selected>45 วินาที</option>
+              <option value="60">60 วินาที</option>
+              <option value="90">90 วินาที</option>
+            </select>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="check-imposter-first" />
+            <span>อนุญาตให้ Imposter / Mr. White พูดเป็นคนแรกได้</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Word Packs -->
+      <div class="card">
+        <div class="card-header">
+          <h2>🗂️ หมวดคำศัพท์ไทย</h2>
+          <button id="btn-toggle-all-packs" class="btn-link">เลือกทั้งหมด</button>
+        </div>
+        <div id="packs-grid" class="packs-grid"></div>
+
+        <!-- Custom Words Section -->
+        <div class="custom-box">
+          <div class="custom-header">
+            <div>
+              <strong>✨ เพิ่มคำศัพท์เฉพาะกลุ่มเพื่อน (Custom)</strong>
+              <div class="custom-sub">ทุกคนช่วยกันแอบเพิ่มได้ ระบบจะไม่โชว์คำที่เพิ่มเพื่อกันสปอยล์! (ตอนนี้มี <span id="custom-count">0</span> คู่)</div>
+            </div>
+          </div>
+          <div class="custom-inputs">
+            <input id="input-custom-a" type="text" class="input-sm" placeholder="คำที่ 1 (เช่น ขนมจีน)" maxlength="40" />
+            <span class="vs-badge">VS</span>
+            <input id="input-custom-b" type="text" class="input-sm" placeholder="คำที่ 2 (เช่น น้ำเงี้ยว)" maxlength="40" />
+            <button id="btn-add-custom" class="btn btn-sm btn-mint">+ เพิ่ม</button>
+          </div>
+          <div id="custom-controls" class="custom-controls hidden">
+            <label class="checkbox-row">
+              <input type="checkbox" id="check-custom-only" />
+              <span>เล่นเฉพาะคำ Custom ในห้องนี้เท่านั้น</span>
+            </label>
+            <button id="btn-clear-custom" class="btn-link danger">ล้างคำ Custom</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Game CTA -->
+      <div class="sticky-cta">
+        <button id="btn-start-game" class="btn btn-primary btn-block btn-xl">
+          🎲 แจกคำเริ่มเกมเลย!
+        </button>
+        <div id="waiting-host-msg" class="waiting-banner hidden">
+          ⏳ รอหัวหน้าห้องกดเริ่มเกมสักครู่...
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAME SCREEN ==================== -->
+    <section id="screen-game" class="screen">
+      <div class="topbar">
+        <button id="btn-game-lobby" class="btn-icon" title="กลับห้องตั้งค่า">⚙️ ห้อง</button>
+        <div class="topbar-badges">
+          <span id="game-room-badge" class="pill pill-code">----</span>
+          <span id="game-round-badge" class="pill pill-round">รอบที่ 1</span>
+        </div>
+        <button id="btn-sound-game" class="btn-icon sound-toggle" title="เปิด/ปิดเสียง">🔊</button>
+      </div>
+
+      <!-- Secret Word Card (Hold to Peek) -->
+      <div id="secret-card-wrap" class="secret-card-wrap">
+        <div class="pack-chip-row">
+          <span id="game-pack-chip" class="pack-chip">🍜 หมวด: อาหารไทย</span>
+          <span id="game-roles-chip" class="pack-chip subtle">😈 1 สายลับ</span>
+        </div>
+
+        <div id="secret-card" class="secret-card" role="button" tabindex="0" aria-label="กดค้างเพื่อดูคำลับ">
+          <div class="secret-cover">
+            <div class="secret-eye">🙈</div>
+            <div class="secret-prompt">กดค้างเพื่อแอบดูคำลับ</div>
+            <div class="secret-sub">ปล่อยมือแล้วคำจะซ่อนอัตโนมัติ กันเพื่อนแอบมอง!</div>
+          </div>
+          <div class="secret-content">
+            <div id="secret-role-hint" class="secret-role-hint">คำลับของคุณคือ</div>
+            <div id="secret-word-text" class="secret-word-text">ขนมจีน</div>
+            <div id="secret-tip" class="secret-tip">ใบ้ให้เนียน อย่าให้สายลับจับได้นะ!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Phase Container -->
+      <div id="phase-panel" class="phase-panel"></div>
+    </section>
+  </div>
+
+  <!-- ==================== QR MODAL ==================== -->
+  <div id="modal-qr" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <h3>📱 สแกนเข้าห้องเลย!</h3>
+      <p class="modal-sub">รหัสห้อง: <strong id="qr-room-code">----</strong></p>
+      <div class="qr-box">
+        <img id="qr-img" src="" alt="QR Code สำหรับเข้าห้อง" />
+      </div>
+      <div id="qr-url-text" class="qr-url-text"></div>
+      <button id="btn-close-qr" class="btn btn-primary btn-block">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

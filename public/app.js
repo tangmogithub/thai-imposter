@@ -1,0 +1,1030 @@
+/* ==========================================
+ * ใครเนียน? (Thai Imposter) - Client App
+ * ========================================== */
+
+const socket = io();
+
+const AVATARS = ['🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🐯', '🦁', '🐮', '🐷', '🐰', '🐻', '🐙', '🦄', '🐤', '🦖'];
+
+// Persistent session ID so mobile users can refresh/switch apps without losing their seat
+function getSessionId() {
+  let id = localStorage.getItem('ti_session_id');
+  if (!id) {
+    id = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem('ti_session_id', id);
+  }
+  return id;
+}
+
+const state = {
+  sessionId: getSessionId(),
+  name: localStorage.getItem('ti_name') || '',
+  avatar: localStorage.getItem('ti_avatar') || AVATARS[0],
+  soundEnabled: localStorage.getItem('ti_sound') !== 'off',
+  packs: [],
+  room: null,
+  lastPhase: null,
+  timerInterval: null,
+};
+
+// ==========================================
+// Lightweight Web Audio Sound Effects
+// ==========================================
+let audioCtx = null;
+function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08) {
+  if (!state.soundEnabled) return;
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (_) {}
+}
+
+function playSound(kind) {
+  if (kind === 'pop') playTone(520, 0.08, 'triangle', 0.07);
+  if (kind === 'deal') {
+    playTone(440, 0.09, 'triangle', 0.08);
+    setTimeout(() => playTone(660, 0.14, 'triangle', 0.09), 90);
+  }
+  if (kind === 'reveal') {
+    playTone(523, 0.1, 'triangle', 0.09);
+    setTimeout(() => playTone(659, 0.1, 'triangle', 0.09), 100);
+    setTimeout(() => playTone(784, 0.22, 'triangle', 0.1), 200);
+  }
+  if (kind === 'vote') playTone(380, 0.1, 'sine', 0.08);
+}
+
+// ==========================================
+// Helpers
+// ==========================================
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+function showScreen(id) {
+  $$('.screen').forEach((s) => s.classList.remove('active'));
+  $(`#screen-${id}`).classList.add('active');
+}
+
+function updateSoundIcons() {
+  $$('.sound-toggle').forEach((btn) => {
+    btn.textContent = state.soundEnabled ? '🔊' : '🔇';
+  });
+}
+
+function roleLabelThai(role) {
+  if (role === 'imposter') return '😈 Imposter';
+  if (role === 'mrwhite') return '🕵️ Mr. White';
+  return '🏡 ชาวบ้าน';
+}
+
+// ==========================================
+// Initialize Home UI
+// ==========================================
+function initHome() {
+  const picker = $('#avatar-picker');
+  picker.innerHTML = AVATARS.map(
+    (av) =>
+      `<button type="button" class="avatar-btn ${av === state.avatar ? 'selected' : ''}" data-avatar="${av}">${av}</button>`
+  ).join('');
+
+  picker.addEventListener('click', (e) => {
+    const btn = e.target.closest('.avatar-btn');
+    if (!btn) return;
+    state.avatar = btn.dataset.avatar;
+    localStorage.setItem('ti_avatar', state.avatar);
+    $$('.avatar-btn').forEach((b) => b.classList.toggle('selected', b === btn));
+    playSound('pop');
+  });
+
+  $('#input-name').value = state.name;
+  $('#input-name').addEventListener('input', (e) => {
+    state.name = e.target.value;
+    localStorage.setItem('ti_name', state.name);
+  });
+
+  // Pre-fill room code from URL ?room=XXXX
+  const urlParams = new URLSearchParams(window.location.search);
+  const roomFromUrl = (urlParams.get('room') || '').trim().toUpperCase();
+  if (roomFromUrl) {
+    $('#input-room-code').value = roomFromUrl;
+  }
+
+  $('#btn-create-room').addEventListener('click', () => {
+    const name = $('#input-name').value.trim();
+    if (!name) return showToast('ใส่ชื่อเล่นก่อนนะ!');
+    playSound('pop');
+    socket.emit('create_room', { sessionId: state.sessionId, name, avatar: state.avatar }, (res) => {
+      if (res.error) return showToast(res.error);
+      saveRoomUrl(res.code);
+    });
+  });
+
+  $('#btn-join-room').addEventListener('click', () => {
+    const name = $('#input-name').value.trim();
+    const code = $('#input-room-code').value.trim().toUpperCase();
+    if (!name) return showToast('ใส่ชื่อเล่นก่อนนะ!');
+    if (!code) return showToast('ใส่รหัสห้อง 4 ตัวก่อนครับ');
+    playSound('pop');
+    socket.emit(
+      'join_room',
+      { code, sessionId: state.sessionId, name, avatar: state.avatar },
+      (res) => {
+        if (res.error) return showToast(res.error);
+        saveRoomUrl(res.code);
+      }
+    );
+  });
+
+  // Auto-rejoin if user had a saved room & name in URL
+  if (roomFromUrl && state.name.trim()) {
+    socket.emit(
+      'join_room',
+      { code: roomFromUrl, sessionId: state.sessionId, name: state.name.trim(), avatar: state.avatar },
+      (res) => {
+        if (res.ok) saveRoomUrl(res.code);
+      }
+    );
+  }
+}
+
+function saveRoomUrl(code) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', code);
+  window.history.replaceState({}, '', url.toString());
+}
+
+function clearRoomUrl() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('room');
+  window.history.replaceState({}, '', url.toString());
+}
+
+// ==========================================
+// Fetch Word Packs
+// ==========================================
+async function loadPacks() {
+  try {
+    const res = await fetch('/api/packs');
+    state.packs = await res.json();
+  } catch (_) {
+    state.packs = [];
+  }
+}
+
+// ==========================================
+// Lobby Interactions
+// ==========================================
+function initLobbyEvents() {
+  $('#btn-leave-lobby').addEventListener('click', () => {
+    socket.emit('leave_room');
+    state.room = null;
+    clearRoomUrl();
+    showScreen('home');
+  });
+
+  $$('.sound-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      localStorage.setItem('ti_sound', state.soundEnabled ? 'on' : 'off');
+      updateSoundIcons();
+      if (state.soundEnabled) playSound('pop');
+    });
+  });
+
+  $('#btn-copy-link').addEventListener('click', async () => {
+    if (!state.room) return;
+    const shareUrl = `${window.location.origin}/?room=${state.room.code}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('ก๊อปปี้ลิงก์ห้องแล้ว! ส่งให้เพื่อนในแชทได้เลย');
+    } catch (_) {
+      showToast(`รหัสห้องคือ ${state.room.code}`);
+    }
+    playSound('pop');
+  });
+
+  $('#btn-show-qr').addEventListener('click', async () => {
+    if (!state.room) return;
+    const shareUrl = `${window.location.origin}/?room=${state.room.code}`;
+    $('#qr-room-code').textContent = state.room.code;
+    $('#qr-url-text').textContent = shareUrl;
+    try {
+      const res = await fetch(`/api/qr?url=${encodeURIComponent(shareUrl)}`);
+      const data = await res.json();
+      $('#qr-img').src = data.dataUrl;
+      $('#modal-qr').classList.remove('hidden');
+      playSound('pop');
+    } catch (_) {
+      showToast('สร้าง QR Code ไม่สำเร็จ');
+    }
+  });
+
+  $('#btn-close-qr').addEventListener('click', () => $('#modal-qr').classList.add('hidden'));
+  $('.modal-backdrop').addEventListener('click', () => $('#modal-qr').classList.add('hidden'));
+
+  // Mode buttons
+  $$('.mode-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่เปลี่ยนโหมดได้ครับ');
+      playSound('pop');
+      socket.emit('update_settings', { mode: btn.dataset.mode });
+    });
+  });
+
+  // Stepper buttons
+  $$('.step-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่ปรับได้ครับ');
+      const key = btn.dataset.setting;
+      const delta = Number(btn.dataset.delta);
+      const current = state.room.settings[key] || 0;
+      playSound('pop');
+      socket.emit('update_settings', { [key]: Math.max(0, current + delta) });
+    });
+  });
+
+  // Full mode options
+  $('#select-turn-seconds').addEventListener('change', (e) => {
+    if (!state.room?.me?.isHost) return;
+    socket.emit('update_settings', { turnSeconds: Number(e.target.value) });
+  });
+
+  $('#check-imposter-first').addEventListener('change', (e) => {
+    if (!state.room?.me?.isHost) return;
+    socket.emit('update_settings', { allowImposterFirst: e.target.checked });
+  });
+
+  // Toggle all packs
+  $('#btn-toggle-all-packs').addEventListener('click', () => {
+    if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่เลือกหมวดได้ครับ');
+    const allIds = state.packs.map((p) => p.id);
+    const allSelected = state.room.settings.selectedPacks.length === allIds.length;
+    playSound('pop');
+    socket.emit('update_settings', { selectedPacks: allSelected ? [allIds[0]] : allIds });
+  });
+
+  // Custom word pair
+  $('#btn-add-custom').addEventListener('click', () => {
+    const wordA = $('#input-custom-a').value.trim();
+    const wordB = $('#input-custom-b').value.trim();
+    if (!wordA || !wordB) return showToast('ใส่คำทั้ง 2 ช่องก่อนนะ!');
+    socket.emit('add_custom_pair', { wordA, wordB }, (res) => {
+      if (res.error) return showToast(res.error);
+      $('#input-custom-a').value = '';
+      $('#input-custom-b').value = '';
+      playSound('pop');
+      showToast('แอบเพิ่มคู่คำเข้ากองเรียบร้อย! ✨');
+    });
+  });
+
+  $('#check-custom-only').addEventListener('change', (e) => {
+    if (!state.room?.me?.isHost) return;
+    socket.emit('update_settings', { useCustomOnly: e.target.checked });
+  });
+
+  $('#btn-clear-custom').addEventListener('click', () => {
+    if (!state.room?.me?.isHost) return;
+    socket.emit('clear_custom_pairs', {}, (res) => {
+      if (res.ok) showToast('ล้างคำ Custom ทั้งหมดแล้ว');
+    });
+  });
+
+  // Start Game
+  $('#btn-start-game').addEventListener('click', () => {
+    playSound('deal');
+    socket.emit('start_game', {}, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
+
+  // Game topbar back to lobby
+  $('#btn-game-lobby').addEventListener('click', () => {
+    if (!state.room?.me?.isHost) {
+      if (confirm('ต้องการออกจากห้องนี้ใช่ไหม?')) {
+        socket.emit('leave_room');
+        state.room = null;
+        clearRoomUrl();
+        showScreen('home');
+      }
+      return;
+    }
+    socket.emit('back_to_lobby', {}, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
+}
+
+// ==========================================
+// Secret Card Hold-to-Peek
+// ==========================================
+function initSecretCard() {
+  const card = $('#secret-card');
+  const startPeek = (e) => {
+    e.preventDefault();
+    card.classList.add('peeking');
+  };
+  const endPeek = () => {
+    card.classList.remove('peeking');
+  };
+
+  card.addEventListener('pointerdown', startPeek);
+  window.addEventListener('pointerup', endPeek);
+  window.addEventListener('pointercancel', endPeek);
+  card.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ==========================================
+// Render Lobby
+// ==========================================
+function renderLobby(room) {
+  showScreen('lobby');
+  const isHost = Boolean(room.me?.isHost);
+
+  $('#lobby-room-code').textContent = room.code;
+  $('#lobby-player-count').textContent = room.players.length;
+  $('#host-only-badge').textContent = isHost ? 'คุณคือหัวหน้าห้อง 👑' : 'หัวหน้าห้องตั้งค่า';
+
+  // Players list
+  $('#lobby-players').innerHTML = room.players
+    .map((p) => {
+      const isMe = p.id === room.me?.id;
+      const tags = [];
+      if (p.isHost) tags.push('👑 หัวหน้า');
+      if (isMe) tags.push('คุณ');
+      if (p.score > 0) tags.push(`⭐ ${p.score}`);
+      if (!p.connected) tags.push('หลุดการเชื่อมต่อ');
+      const canKick = isHost && !p.isHost;
+      return `
+        <div class="player-chip ${isMe ? 'is-me' : ''} ${p.connected ? '' : 'offline'}">
+          <div class="player-avatar">${escapeHtml(p.avatar)}</div>
+          <div class="player-meta">
+            <div class="player-name">${escapeHtml(p.name)}</div>
+            <div class="player-sub">${tags.join(' · ') || 'พร้อมเล่น'}</div>
+          </div>
+          ${canKick ? `<button class="kick-btn" data-kick="${escapeHtml(p.id)}" title="นำออก">✕</button>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+
+  $$('.kick-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      socket.emit('kick_player', { targetId: btn.dataset.kick });
+    });
+  });
+
+  // Mode
+  $('#mode-simple').classList.toggle('active', room.settings.mode === 'simple');
+  $('#mode-full').classList.toggle('active', room.settings.mode === 'full');
+  $('#full-mode-options').classList.toggle('hidden', room.settings.mode !== 'full');
+
+  // Role counts
+  $('#val-imposter').textContent = room.settings.imposterCount;
+  $('#val-mrwhite').textContent = room.settings.mrWhiteCount;
+  $$('.step-btn').forEach((b) => (b.disabled = !isHost));
+
+  // Full mode options
+  $('#select-turn-seconds').value = String(room.settings.turnSeconds);
+  $('#select-turn-seconds').disabled = !isHost;
+  $('#check-imposter-first').checked = Boolean(room.settings.allowImposterFirst);
+  $('#check-imposter-first').disabled = !isHost;
+
+  // Packs
+  const selectedSet = new Set(room.settings.selectedPacks);
+  $('#packs-grid').innerHTML = state.packs
+    .map((p) => {
+      const active = selectedSet.has(p.id) && !room.settings.useCustomOnly;
+      return `
+        <button type="button" class="pack-pill ${active ? 'selected' : ''}" data-pack="${p.id}">
+          <span>${p.emoji}</span>
+          <span>${escapeHtml(p.name)}</span>
+          <span class="pack-count">(${p.count})</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  $$('.pack-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!isHost) return showToast('เฉพาะหัวหน้าห้องที่เลือกหมวดได้ครับ');
+      const id = btn.dataset.pack;
+      const next = new Set(room.settings.selectedPacks);
+      if (next.has(id)) {
+        if (next.size > 1) next.delete(id);
+        else return showToast('ต้องเลือกอย่างน้อย 1 หมวดนะครับ');
+      } else {
+        next.add(id);
+      }
+      playSound('pop');
+      socket.emit('update_settings', { selectedPacks: Array.from(next), useCustomOnly: false });
+    });
+  });
+
+  // Custom words
+  $('#custom-count').textContent = room.customPairCount;
+  $('#custom-controls').classList.toggle('hidden', room.customPairCount === 0);
+  $('#check-custom-only').checked = Boolean(room.settings.useCustomOnly);
+  $('#check-custom-only').disabled = !isHost;
+  $('#btn-clear-custom').classList.toggle('hidden', !isHost);
+
+  // Start button
+  const connectedCount = room.players.filter((p) => p.connected).length;
+  $('#btn-start-game').classList.toggle('hidden', !isHost);
+  $('#waiting-host-msg').classList.toggle('hidden', isHost);
+  $('#btn-start-game').disabled = connectedCount < 3;
+  $('#btn-start-game').textContent =
+    connectedCount < 3
+      ? `รอผู้เล่นอีก ${3 - connectedCount} คน (ครบ 3 คนเริ่มได้เลย)`
+      : room.settings.mode === 'simple'
+      ? '⚡ แจกคำเริ่มเล่นทันที!'
+      : '🏆 เริ่มเกมโหมด Full Game!';
+}
+
+// ==========================================
+// Render Game Screen
+// ==========================================
+function renderGame(room) {
+  showScreen('game');
+  const isHost = Boolean(room.me?.isHost);
+  const me = room.me;
+
+  $('#game-room-badge').textContent = `ห้อง ${room.code}`;
+  $('#game-round-badge').textContent = `รอบที่ ${room.roundNumber}`;
+  $('#btn-game-lobby').textContent = isHost ? '⚙️ ตั้งค่า' : '← ออก';
+
+  if (room.packInfo) {
+    $('#game-pack-chip').textContent = `${room.packInfo.packEmoji} ${room.packInfo.packName}`;
+  }
+  const rc = room.roleCounts;
+  const roleParts = [];
+  if (rc.imposterCount > 0) roleParts.push(`😈 ${rc.imposterCount} สายลับ`);
+  if (rc.mrWhiteCount > 0) roleParts.push(`🕵️ ${rc.mrWhiteCount} Mr.White`);
+  $('#game-roles-chip').textContent = roleParts.join(' · ');
+
+  // Secret Card visibility (hide on gameover/simple_reveal since everything is already revealed)
+  const hideSecretCard = room.phase === 'simple_reveal' || room.phase === 'full_gameover';
+  $('#secret-card-wrap').classList.toggle('hidden', hideSecretCard);
+
+  if (!hideSecretCard && me) {
+    const card = $('#secret-card');
+    card.classList.toggle('is-mrwhite', Boolean(me.isMrWhite));
+    if (me.isMrWhite) {
+      $('#secret-role-hint').textContent = 'บทบาทของคุณคือ';
+      $('#secret-word-text').textContent = '🕵️ Mr. White';
+      $('#secret-tip').textContent = 'คุณไม่มีคำลับ! ฟังเพื่อนใบ้แล้วเนียนให้รอดนะ';
+    } else {
+      $('#secret-role-hint').textContent = 'คำลับของคุณคือ';
+      $('#secret-word-text').textContent = me.word || '...';
+      $('#secret-tip').textContent = 'ใบ้ให้เนียน อย่าให้สายลับจับได้ (หรือถ้าคุณคือสายลับก็เนียนให้รอด!)';
+    }
+  }
+
+  // Stop previous timer loop
+  clearInterval(state.timerInterval);
+  state.timerInterval = null;
+
+  // Render phase-specific panel
+  const panel = $('#phase-panel');
+  if (room.phase === 'simple_play') {
+    renderSimplePlay(panel, room, isHost);
+  } else if (room.phase === 'simple_reveal') {
+    renderSimpleReveal(panel, room, isHost);
+  } else if (room.phase === 'full_speaking') {
+    renderFullSpeaking(panel, room, isHost);
+  } else if (room.phase === 'full_voting') {
+    renderFullVoting(panel, room, isHost);
+  } else if (room.phase === 'full_mrwhite_guess') {
+    renderMrWhiteGuess(panel, room);
+  } else if (room.phase === 'full_vote_result') {
+    renderVoteResult(panel, room, isHost);
+  } else if (room.phase === 'full_gameover') {
+    renderGameOver(panel, room, isHost);
+  }
+}
+
+function renderSimplePlay(panel, room, isHost) {
+  const starter = room.players.find((p) => p.id === room.starterPlayerId);
+  panel.innerHTML = `
+    <div class="card spotlight-card">
+      <div class="spotlight-label">🎤 คนเริ่มพูดใบ้คนแรก</div>
+      <div class="spotlight-player">
+        <span>${escapeHtml(starter?.avatar || '🎲')}</span>
+        <span>${escapeHtml(starter?.name || '-')}</span>
+      </div>
+      <p style="margin:4px 0 12px; font-size:0.86rem; color:var(--ink-muted);">
+        วนพูดใบ้ทีละคนตามวง แล้วคุยจับผิดกันหน้างานได้เลย!
+      </p>
+      ${
+        isHost
+          ? `<button id="btn-reroll-starter" class="btn btn-sm btn-ghost">🎲 สุ่มคนเริ่มใหม่</button>`
+          : ''
+      }
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>👥 ผู้เล่นในรอบนี้ (${room.players.length} คน)</h2>
+      </div>
+      <div class="players-grid">
+        ${room.players
+          .map(
+            (p) => `
+          <div class="player-chip ${p.id === room.starterPlayerId ? 'is-me' : ''}">
+            <div class="player-avatar">${escapeHtml(p.avatar)}</div>
+            <div class="player-meta">
+              <div class="player-name">${escapeHtml(p.name)}</div>
+              <div class="player-sub">${p.id === room.starterPlayerId ? '🎤 เริ่มพูดคนแรก' : 'กำลังเล่น'}</div>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+
+      ${
+        isHost
+          ? `
+        <div class="action-stack">
+          <button id="btn-simple-reveal" class="btn btn-primary btn-block btn-lg">👀 เฉลยคำตอบและสายลับ</button>
+        </div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">คุยจับผิดกันได้เลย! รอหัวหน้าห้องกดเฉลย</div>`
+      }
+    </div>
+  `;
+
+  $('#btn-reroll-starter')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('reroll_starter');
+  });
+  $('#btn-simple-reveal')?.addEventListener('click', () => {
+    playSound('reveal');
+    socket.emit('simple_reveal');
+  });
+}
+
+function renderSimpleReveal(panel, room, isHost) {
+  const sorted = [...room.players].sort((a, b) => {
+    const order = { imposter: 0, mrwhite: 1, civilian: 2 };
+    return (order[a.role] ?? 3) - (order[b.role] ?? 3);
+  });
+
+  panel.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <h2>🎉 เฉลยคำลับรอบที่ ${room.roundNumber}</h2>
+      </div>
+      <div class="reveal-words-box">
+        <div class="reveal-word-pill civ">
+          <div class="label">🏡 คำของชาวบ้าน</div>
+          <div class="word">${escapeHtml(room.packInfo?.civilianWord || '-')}</div>
+        </div>
+        <div class="reveal-word-pill imp">
+          <div class="label">😈 คำของ Imposter</div>
+          <div class="word">${escapeHtml(room.packInfo?.imposterWord || '-')}</div>
+        </div>
+      </div>
+
+      <div class="reveal-list">
+        ${sorted
+          .map(
+            (p) => `
+          <div class="reveal-row role-${p.role}">
+            <div class="reveal-row-left">
+              <span style="font-size:1.4rem;">${escapeHtml(p.avatar)}</span>
+              <div>
+                <div style="font-weight:700;">${escapeHtml(p.name)}</div>
+                <div style="font-size:0.78rem; color:var(--ink-muted);">
+                  ${p.word ? `ได้คำว่า "${escapeHtml(p.word)}"` : 'ไม่มีคำลับ'}
+                </div>
+              </div>
+            </div>
+            <span class="role-badge ${p.role}">${roleLabelThai(p.role)}</span>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+
+      ${
+        isHost
+          ? `
+        <div class="action-stack">
+          <button id="btn-next-round" class="btn btn-primary btn-block btn-lg">🎲 แจกคำรอบใหม่ทันที!</button>
+          <button id="btn-to-lobby" class="btn btn-ghost btn-block">⚙️ กลับห้องตั้งค่า</button>
+        </div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องกดแจกคำรอบใหม่...</div>`
+      }
+    </div>
+  `;
+
+  $('#btn-next-round')?.addEventListener('click', () => {
+    playSound('deal');
+    socket.emit('start_game', {}, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
+  $('#btn-to-lobby')?.addEventListener('click', () => socket.emit('back_to_lobby'));
+}
+
+function renderFullSpeaking(panel, room, isHost) {
+  const speaker = room.players.find((p) => p.id === room.currentSpeakerId);
+  const isMyTurn = room.me?.id === room.currentSpeakerId;
+  const canAdvance = isHost || isMyTurn;
+  const totalSec = Number(room.settings.turnSeconds) || 0;
+
+  panel.innerHTML = `
+    <div class="card spotlight-card">
+      <div class="spotlight-label">🗣️ ตาพูดใบ้ (รอบย่อยที่ ${room.subRound})</div>
+      <div class="spotlight-player">
+        <span>${escapeHtml(speaker?.avatar || '🎤')}</span>
+        <span>${escapeHtml(speaker?.name || '-')}</span>
+      </div>
+      ${
+        isMyTurn
+          ? `<div style="color:var(--primary); font-weight:700; font-size:0.95rem;">ถึงตาคุณแล้ว! พูดใบ้คำของตัวเองเลย</div>`
+          : `<div style="color:var(--ink-muted); font-size:0.86rem;">ตั้งใจฟังเพื่อนใบ้ให้ดี จับพิรุธให้ได้!</div>`
+      }
+
+      ${
+        totalSec > 0
+          ? `
+        <div class="timer-bar-wrap">
+          <div id="timer-bar-fill" class="timer-bar-fill"></div>
+        </div>
+        <div id="timer-text" class="timer-text">${totalSec} วินาที</div>
+      `
+          : ''
+      }
+
+      <div class="order-list">
+        ${room.speakingOrder
+          .map((pid, idx) => {
+            const p = room.players.find((x) => x.id === pid);
+            const cls =
+              idx < room.currentSpeakerIndex
+                ? 'done'
+                : idx === room.currentSpeakerIndex
+                ? 'active'
+                : '';
+            return `<span class="order-chip ${cls}">${idx + 1}. ${escapeHtml(p?.name || '')}</span>`;
+          })
+          .join('')}
+      </div>
+
+      <div class="action-stack">
+        ${
+          canAdvance
+            ? `<button id="btn-next-speaker" class="btn btn-primary btn-block btn-lg">
+                ${
+                  room.currentSpeakerIndex + 1 < room.speakingOrder.length
+                    ? 'พูดจบแล้ว ➡️ คนถัดไป'
+                    : 'พูดครบแล้ว ➡️ ไปโหวตกันเลย!'
+                }
+              </button>`
+            : ''
+        }
+        ${
+          isHost
+            ? `<button id="btn-skip-to-vote" class="btn btn-ghost btn-block btn-sm">🗳️ ข้ามไปโหวตเลย</button>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+
+  $('#btn-next-speaker')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('next_speaker');
+  });
+  $('#btn-skip-to-vote')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('start_voting');
+  });
+
+  if (totalSec > 0 && room.turnEndsAt) {
+    const updateTimer = () => {
+      const leftMs = Math.max(0, room.turnEndsAt - Date.now());
+      const leftSec = Math.ceil(leftMs / 1000);
+      const pct = Math.max(0, Math.min(100, (leftMs / (totalSec * 1000)) * 100));
+      const fill = $('#timer-bar-fill');
+      const text = $('#timer-text');
+      if (fill) fill.style.width = `${pct}%`;
+      if (text) text.textContent = leftSec > 0 ? `⏱️ เหลือ ${leftSec} วินาที` : 'หมดเวลา!';
+    };
+    updateTimer();
+    state.timerInterval = setInterval(updateTimer, 200);
+  }
+}
+
+function renderFullVoting(panel, room, isHost) {
+  const alive = room.players.filter((p) => !p.eliminated);
+  const votedCount = alive.filter((p) => p.hasVoted).length;
+  const myVote = room.me?.myVote;
+  const amEliminated = Boolean(room.me?.eliminated);
+
+  panel.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <h2>🗳️ โหวตจับสายลับ!</h2>
+        <span class="hint-pill">โหวตแล้ว ${votedCount}/${alive.length}</span>
+      </div>
+      <p style="margin:0 0 8px; font-size:0.86rem; color:var(--ink-muted);">
+        ${
+          amEliminated
+            ? 'คุณถูกคัดออกไปแล้ว รอลุ้นเพื่อนๆ โหวตนะครับ'
+            : 'แตะเลือกคนที่คุณสงสัยว่าเป็น Imposter หรือ Mr. White'
+        }
+      </p>
+
+      <div class="vote-grid">
+        ${alive
+          .map((p) => {
+            const isMe = p.id === room.me?.id;
+            const selected = myVote === p.id;
+            return `
+              <button
+                type="button"
+                class="vote-card ${selected ? 'selected' : ''}"
+                data-vote="${escapeHtml(p.id)}"
+                ${isMe || amEliminated ? 'disabled' : ''}
+              >
+                <div class="vote-avatar">${escapeHtml(p.avatar)}</div>
+                <div class="vote-name">${escapeHtml(p.name)}${isMe ? ' (คุณ)' : ''}</div>
+                <div style="font-size:0.74rem; opacity:0.8;">${p.hasVoted ? '✅ โหวตแล้ว' : '⏳ กำลังคิด'}</div>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+
+      ${
+        isHost
+          ? `<button id="btn-close-vote" class="btn btn-yellow btn-block">ปิดโหวตและนับคะแนนเลย</button>`
+          : ''
+      }
+    </div>
+  `;
+
+  $$('.vote-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playSound('vote');
+      socket.emit('cast_vote', { targetId: btn.dataset.vote }, (res) => {
+        if (res.error) showToast(res.error);
+      });
+    });
+  });
+
+  $('#btn-close-vote')?.addEventListener('click', () => {
+    playSound('reveal');
+    socket.emit('close_voting');
+  });
+}
+
+function renderMrWhiteGuess(panel, room) {
+  const target = room.players.find((p) => p.id === room.mrWhiteGuessTarget);
+  const isMe = room.me?.id === room.mrWhiteGuessTarget;
+
+  panel.innerHTML = `
+    <div class="card spotlight-card">
+      <div class="spotlight-label">🚨 จับ Mr. White ได้แล้ว!</div>
+      <div class="spotlight-player">
+        <span>${escapeHtml(target?.avatar || '🕵️')}</span>
+        <span>${escapeHtml(target?.name || '')}</span>
+      </div>
+      <p style="font-size:0.9rem; color:var(--ink-muted); margin:6px 0 14px;">
+        โอกาสสุดท้าย! ถ้า Mr. White เดา <strong>คำลับของชาวบ้าน</strong> ถูก จะพลิกกลับมาชนะทันที!
+      </p>
+
+      ${
+        isMe
+          ? `
+        <div class="action-stack">
+          <input id="input-mrwhite-guess" type="text" class="input-lg" placeholder="พิมพ์คำลับของชาวบ้านที่เดา..." autocomplete="off" />
+          <button id="btn-submit-guess" class="btn btn-primary btn-block btn-lg">🎯 ส่งคำเดา!</button>
+        </div>
+      `
+          : `<div class="waiting-banner">⏳ กำลังลุ้น ${escapeHtml(target?.name || 'Mr. White')} พิมพ์เดาคำลับ...</div>`
+      }
+    </div>
+  `;
+
+  $('#btn-submit-guess')?.addEventListener('click', () => {
+    const guess = $('#input-mrwhite-guess').value.trim();
+    if (!guess) return showToast('พิมพ์คำที่เดาก่อนนะ!');
+    playSound('reveal');
+    socket.emit('mrwhite_guess', { guess }, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
+}
+
+function renderVoteResult(panel, room, isHost) {
+  const res = room.lastEliminated;
+  const votersHtml = Object.entries(res?.votersByTarget || {})
+    .filter(([, voters]) => voters.length > 0)
+    .map(([targetId, voters]) => {
+      const target = room.players.find((p) => p.id === targetId);
+      return `<div style="font-size:0.84rem; margin-top:4px;">
+        <strong>${escapeHtml(target?.name || '?')}</strong> (${voters.length} โหวต):
+        <span style="color:var(--ink-muted);">${voters.map(escapeHtml).join(', ')}</span>
+      </div>`;
+    })
+    .join('');
+
+  panel.innerHTML = `
+    <div class="card">
+      ${
+        res?.wasTie
+          ? `
+        <div style="text-align:center; padding:8px 0;">
+          <div style="font-size:2.4rem;">⚖️</div>
+          <h2 style="margin:4px 0;">คะแนนโหวตเสมอกัน!</h2>
+          <p style="margin:0; font-size:0.88rem; color:var(--ink-muted);">ยังไม่มีใครถูกคัดออก ไปพูดใบ้กันต่ออีกสักรอบ!</p>
+        </div>
+      `
+          : `
+        <div style="text-align:center; padding:8px 0;">
+          <div style="font-size:2.6rem;">${escapeHtml(res?.avatar || '👋')}</div>
+          <h2 style="margin:4px 0;">${escapeHtml(res?.name || '')} ถูกคัดออก!</h2>
+          <div style="margin:8px 0;">
+            <span class="role-badge ${res?.role}">${roleLabelThai(res?.role)}</span>
+          </div>
+          ${
+            res?.mrWhiteGuessed
+              ? `<p style="font-size:0.86rem; color:var(--danger); margin:6px 0 0;">
+                  เดาว่า "${escapeHtml(res.mrWhiteGuessed)}" — ผิดครับ! เกมดำเนินต่อ
+                </p>`
+              : ''
+          }
+        </div>
+      `
+      }
+
+      ${votersHtml ? `<div style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);">${votersHtml}</div>` : ''}
+
+      ${
+        isHost
+          ? `
+        <div class="action-stack">
+          <button id="btn-continue-game" class="btn btn-primary btn-block btn-lg">➡️ เริ่มรอบพูดใบ้ถัดไป</button>
+        </div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องกดไปต่อ...</div>`
+      }
+    </div>
+  `;
+
+  $('#btn-continue-game')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('continue_game');
+  });
+}
+
+function renderGameOver(panel, room, isHost) {
+  const w = room.winner || { team: 'civilian', title: 'จบเกม!', reason: '', pointsAwarded: {} };
+  const ranked = [...room.players].sort((a, b) => b.score - a.score);
+  const medals = ['🥇', '🥈', '🥉'];
+
+  panel.innerHTML = `
+    <div class="winner-banner ${w.team}">
+      <h2>${escapeHtml(w.title)}</h2>
+      <p>${escapeHtml(w.reason)}</p>
+    </div>
+
+    <div class="card">
+      <div class="reveal-words-box">
+        <div class="reveal-word-pill civ">
+          <div class="label">🏡 คำของชาวบ้าน</div>
+          <div class="word">${escapeHtml(room.packInfo?.civilianWord || '-')}</div>
+        </div>
+        <div class="reveal-word-pill imp">
+          <div class="label">😈 คำของ Imposter</div>
+          <div class="word">${escapeHtml(room.packInfo?.imposterWord || '-')}</div>
+        </div>
+      </div>
+
+      <div class="card-header">
+        <h2>🏆 ตารางคะแนน & เฉลยบทบาท</h2>
+      </div>
+      <div class="reveal-list">
+        ${ranked
+          .map((p, idx) => {
+            const pts = w.pointsAwarded?.[p.id] || 0;
+            return `
+              <div class="reveal-row role-${p.role}">
+                <div class="reveal-row-left">
+                  <span style="font-size:1.15rem; width:24px; text-align:center;">${medals[idx] || idx + 1}</span>
+                  <span style="font-size:1.35rem;">${escapeHtml(p.avatar)}</span>
+                  <div>
+                    <div style="font-weight:700;">${escapeHtml(p.name)}</div>
+                    <div style="font-size:0.75rem; color:var(--ink-muted);">
+                      ${roleLabelThai(p.role)}${p.word ? ` · "${escapeHtml(p.word)}"` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-family:'Kanit',sans-serif; font-weight:800; font-size:1.05rem;">${p.score} แต้ม</div>
+                  ${pts > 0 ? `<div style="font-size:0.72rem; color:var(--mint-dark); font-weight:700;">+${pts} รอบนี้</div>` : ''}
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+
+      ${
+        isHost
+          ? `
+        <div class="action-stack">
+          <button id="btn-play-again" class="btn btn-primary btn-block btn-lg">🎲 เล่นรอบใหม่ทันที!</button>
+          <button id="btn-gameover-lobby" class="btn btn-ghost btn-block">⚙️ กลับห้องตั้งค่า</button>
+        </div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องเริ่มรอบใหม่...</div>`
+      }
+    </div>
+  `;
+
+  $('#btn-play-again')?.addEventListener('click', () => {
+    playSound('deal');
+    socket.emit('start_game', {}, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
+  $('#btn-gameover-lobby')?.addEventListener('click', () => socket.emit('back_to_lobby'));
+}
+
+// ==========================================
+// Socket Listeners
+// ==========================================
+socket.on('room_state', (room) => {
+  const prevPhase = state.lastPhase;
+  state.room = room;
+  state.lastPhase = room.phase;
+
+  if (prevPhase !== room.phase) {
+    if (room.phase === 'simple_play' || room.phase === 'full_speaking') playSound('deal');
+    if (room.phase === 'simple_reveal' || room.phase === 'full_gameover') playSound('reveal');
+  }
+
+  if (room.phase === 'lobby') {
+    renderLobby(room);
+  } else {
+    renderGame(room);
+  }
+});
+
+socket.on('kicked', ({ message }) => {
+  state.room = null;
+  clearRoomUrl();
+  showScreen('home');
+  showToast(message || 'คุณถูกนำออกจากห้อง');
+});
+
+socket.on('connect', () => {
+  // Auto-rejoin if socket reconnects mid-game
+  if (state.room?.code) {
+    socket.emit('join_room', {
+      code: state.room.code,
+      sessionId: state.sessionId,
+      name: state.name,
+      avatar: state.avatar,
+    });
+  }
+});
+
+// Boot
+(async function boot() {
+  updateSoundIcons();
+  await loadPacks();
+  initHome();
+  initLobbyEvents();
+  initSecretCard();
+})();
