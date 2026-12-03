@@ -927,6 +927,39 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+  // Set exact AI bot count (0 = humans only, up to BOT_PERSONAS.length)
+  socket.on('set_bot_count', ({ count }, cb = () => {}) => {
+    const found = findPlayerRoom(socket.id);
+    if (!found) return cb({ error: 'ไม่พบห้อง' });
+    const { room, player } = found;
+    if (player.id !== room.hostId) return cb({ error: 'เฉพาะหัวหน้าห้องเท่านั้น' });
+    if (room.phase !== 'lobby') return cb({ error: 'ปรับจำนวนบอทได้เฉพาะในห้องรอเล่นครับ' });
+
+    const target = Math.max(0, Math.min(BOT_PERSONAS.length, Math.floor(Number(count) || 0)));
+    const currentBots = room.players.filter((p) => p.isBot);
+
+    if (target < currentBots.length) {
+      let toRemove = currentBots.length - target;
+      for (let i = room.players.length - 1; i >= 0 && toRemove > 0; i--) {
+        if (room.players[i].isBot) {
+          room.players.splice(i, 1);
+          toRemove -= 1;
+        }
+      }
+    } else if (target > currentBots.length) {
+      let toAdd = target - currentBots.length;
+      while (toAdd > 0) {
+        const res = addOneBotToRoom(room);
+        if (res.error) break;
+        toAdd -= 1;
+      }
+    }
+
+    const finalBotCount = room.players.filter((p) => p.isBot).length;
+    cb({ ok: true, botCount: finalBotCount });
+    broadcastRoom(room);
+  });
+
   // Add 1 AI bot (host only, lobby)
   socket.on('add_bot', (_data, cb = () => {}) => {
     const found = findPlayerRoom(socket.id);

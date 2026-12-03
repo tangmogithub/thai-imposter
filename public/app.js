@@ -453,14 +453,27 @@ function initLobbyEvents() {
   $('#btn-close-qr').addEventListener('click', () => $('#modal-qr').classList.add('hidden'));
   $('.modal-backdrop').addEventListener('click', () => $('#modal-qr').classList.add('hidden'));
 
-  // AI Bot buttons
-  $('#btn-add-bot')?.addEventListener('click', () => {
+  // AI Bot count controls (0 = humans only, 1..5 bots)
+  const setBotCount = (nextCount) => {
     playSound('pop');
-    socket.emit('add_bot', {}, (res) => {
+    socket.emit('set_bot_count', { count: nextCount }, (res) => {
       if (res.error) return showToast(res.error);
-      showToast(`🤖 เชิญ ${res.botName} เข้าห้องแล้ว!`);
+      if (res.botCount === 0) showToast('👥 ปรับเป็นโหมดเล่นกับคนจริงเท่านั้น (0 บอท)');
+      else showToast(`🤖 ตั้งจำนวนบอท AI เป็น ${res.botCount} ตัวแล้ว`);
     });
+  };
+
+  $('#btn-bot-minus')?.addEventListener('click', () => {
+    const cur = (state.room?.players || []).filter((p) => p.isBot).length;
+    setBotCount(Math.max(0, cur - 1));
   });
+
+  $('#btn-bot-plus')?.addEventListener('click', () => {
+    const cur = (state.room?.players || []).filter((p) => p.isBot).length;
+    setBotCount(Math.min(5, cur + 1));
+  });
+
+  $('#btn-humans-only')?.addEventListener('click', () => setBotCount(0));
 
   $('#btn-fill-bots')?.addEventListener('click', () => {
     playSound('pop');
@@ -652,7 +665,16 @@ function renderLobby(room) {
   });
 
   // Bot controls visibility (host only)
+  const botCount = room.players.filter((p) => p.isBot).length;
   $('#bot-controls').classList.toggle('hidden', !isHost);
+  $('#val-bot-count').textContent = botCount;
+  $('#bot-mode-hint').textContent =
+    botCount === 0
+      ? 'เล่นกับคนจริงเท่านั้น (ไม่ใช้บอท AI)'
+      : `มีบอท AI ช่วยเล่น ${botCount} ตัว (สูงสุด 5 ตัว)`;
+  $('#btn-bot-minus').disabled = !isHost || botCount <= 0;
+  $('#btn-bot-plus').disabled = !isHost || botCount >= 5;
+  $('#btn-humans-only').classList.toggle('hidden', botCount === 0);
   $('#btn-fill-bots').classList.toggle('hidden', room.players.length >= 4);
 
   // Mode

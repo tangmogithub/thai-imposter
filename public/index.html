@@ -134,8 +134,21 @@
         </div>
         <div id="lobby-players" class="players-grid"></div>
         <div id="bot-controls" class="bot-controls">
-          <button id="btn-add-bot" class="btn btn-sm btn-purple">🤖 + เพิ่มบอท AI</button>
-          <button id="btn-fill-bots" class="btn btn-sm btn-yellow">⚡ เติมบอทให้ครบ 4 คน</button>
+          <div class="bot-selector-row">
+            <div>
+              <div class="setting-label">🤖 จำนวนบอท AI ช่วยเล่น</div>
+              <div id="bot-mode-hint" class="bot-mode-hint">0 ตัว = เล่นกับคนจริงเท่านั้น</div>
+            </div>
+            <div class="stepper" style="min-width: 112px;">
+              <button type="button" id="btn-bot-minus" class="step-btn">−</button>
+              <span id="val-bot-count">0</span>
+              <button type="button" id="btn-bot-plus" class="step-btn">+</button>
+            </div>
+          </div>
+          <div class="bot-quick-row">
+            <button type="button" id="btn-humans-only" class="btn btn-sm btn-ghost">👥 คนจริงเท่านั้น (0)</button>
+            <button type="button" id="btn-fill-bots" class="btn btn-sm btn-yellow">⚡ เติมบอทให้ครบ 4 คน</button>
+          </div>
         </div>
       </div>
 
