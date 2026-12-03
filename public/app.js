@@ -87,18 +87,40 @@ function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08) {
 }
 
 function playSound(kind) {
-  if (kind === 'pop') playTone(520, 0.08, 'triangle', 0.07);
+  if (!state.soundEnabled) return;
+  if (kind === 'pop') playTone(520, 0.08, 'triangle', 0.08);
+  if (kind === 'error') {
+    playTone(220, 0.1, 'sawtooth', 0.07);
+    setTimeout(() => playTone(180, 0.14, 'sawtooth', 0.07), 90);
+  }
+  if (kind === 'join') {
+    playTone(523.25, 0.09, 'triangle', 0.09);
+    setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.1), 90);
+  }
+  if (kind === 'peek') {
+    playTone(392, 0.07, 'sine', 0.07);
+    setTimeout(() => playTone(587.33, 0.11, 'sine', 0.08), 60);
+  }
+  if (kind === 'unpeek') {
+    playTone(440, 0.06, 'sine', 0.05);
+    setTimeout(() => playTone(311, 0.08, 'sine', 0.05), 50);
+  }
   if (kind === 'deal') {
-    playTone(440, 0.09, 'triangle', 0.08);
-    setTimeout(() => playTone(660, 0.14, 'triangle', 0.09), 90);
+    playTone(440, 0.08, 'triangle', 0.09);
+    setTimeout(() => playTone(554.37, 0.08, 'triangle', 0.09), 80);
+    setTimeout(() => playTone(659.25, 0.15, 'triangle', 0.11), 160);
   }
-  if (kind === 'reveal') {
-    playTone(523, 0.1, 'triangle', 0.09);
-    setTimeout(() => playTone(659, 0.1, 'triangle', 0.09), 100);
-    setTimeout(() => playTone(784, 0.22, 'triangle', 0.1), 200);
+  if (kind === 'tick') {
+    playTone(880, 0.045, 'square', 0.05);
   }
-  if (kind === 'vote') playTone(380, 0.1, 'sine', 0.08);
-  if (kind === 'chat') playTone(620, 0.06, 'sine', 0.04);
+  if (kind === 'tick_urgent') {
+    playTone(1174.66, 0.06, 'square', 0.07);
+  }
+  if (kind === 'vote') {
+    playTone(280, 0.08, 'triangle', 0.12);
+    setTimeout(() => playTone(420, 0.1, 'sine', 0.1), 70);
+  }
+  if (kind === 'chat') playTone(620, 0.06, 'sine', 0.045);
   if (kind === 'myturn') {
     playTone(587.33, 0.1, 'triangle', 0.12);
     setTimeout(() => playTone(880, 0.18, 'triangle', 0.13), 110);
@@ -107,6 +129,35 @@ function playSound(kind) {
   if (kind === 'sent') {
     playTone(523.25, 0.08, 'triangle', 0.1);
     setTimeout(() => playTone(783.99, 0.14, 'triangle', 0.11), 80);
+  }
+  if (kind === 'eliminated') {
+    playTone(311.13, 0.14, 'sawtooth', 0.1);
+    setTimeout(() => playTone(277.18, 0.14, 'sawtooth', 0.1), 150);
+    setTimeout(() => playTone(207.65, 0.35, 'sawtooth', 0.12), 300);
+    navigator.vibrate?.([120, 60, 180]);
+  }
+  if (kind === 'tie') {
+    playTone(392, 0.11, 'triangle', 0.1);
+    setTimeout(() => playTone(349.23, 0.11, 'triangle', 0.1), 120);
+    setTimeout(() => playTone(392, 0.18, 'triangle', 0.1), 240);
+  }
+  if (kind === 'mrwhite') {
+    playTone(440, 0.12, 'sawtooth', 0.09);
+    setTimeout(() => playTone(622.25, 0.14, 'sawtooth', 0.1), 130);
+    setTimeout(() => playTone(440, 0.12, 'sawtooth', 0.09), 270);
+    setTimeout(() => playTone(622.25, 0.25, 'sawtooth', 0.11), 400);
+  }
+  if (kind === 'reveal' || kind === 'win_civ') {
+    playTone(523.25, 0.1, 'triangle', 0.11);
+    setTimeout(() => playTone(659.25, 0.1, 'triangle', 0.11), 95);
+    setTimeout(() => playTone(783.99, 0.1, 'triangle', 0.11), 190);
+    setTimeout(() => playTone(1046.5, 0.28, 'triangle', 0.13), 285);
+  }
+  if (kind === 'win_imp') {
+    playTone(329.63, 0.12, 'sawtooth', 0.09);
+    setTimeout(() => playTone(311.13, 0.12, 'sawtooth', 0.09), 120);
+    setTimeout(() => playTone(293.66, 0.12, 'sawtooth', 0.09), 240);
+    setTimeout(() => playTone(246.94, 0.32, 'sawtooth', 0.11), 360);
   }
 }
 
@@ -762,10 +813,16 @@ function initSecretCard() {
   const card = $('#secret-card');
   const startPeek = (e) => {
     e.preventDefault();
-    card.classList.add('peeking');
+    if (!card.classList.contains('peeking')) {
+      card.classList.add('peeking');
+      playSound('peek');
+    }
   };
   const endPeek = () => {
-    card.classList.remove('peeking');
+    if (card.classList.contains('peeking')) {
+      card.classList.remove('peeking');
+      playSound('unpeek');
+    }
   };
 
   card.addEventListener('pointerdown', startPeek);
@@ -1269,6 +1326,7 @@ function renderFullSpeaking(panel, room, isHost) {
   });
 
   if (totalSec > 0 && room.turnEndsAt && !isBotTurn) {
+    let lastTickSec = -1;
     const updateTimer = () => {
       const leftMs = Math.max(0, room.turnEndsAt - Date.now());
       const leftSec = Math.ceil(leftMs / 1000);
@@ -1277,6 +1335,10 @@ function renderFullSpeaking(panel, room, isHost) {
       const text = $('#timer-text');
       if (fill) fill.style.width = `${pct}%`;
       if (text) text.textContent = leftSec > 0 ? `⏱️ เหลือ ${leftSec} วินาที` : 'หมดเวลา!';
+      if (leftSec > 0 && leftSec <= 10 && leftSec !== lastTickSec) {
+        lastTickSec = leftSec;
+        playSound(leftSec <= 3 ? 'tick_urgent' : 'tick');
+      }
     };
     updateTimer();
     state.timerInterval = setInterval(updateTimer, 200);
@@ -1545,9 +1607,23 @@ socket.on('room_state', (room) => {
     rememberPairKey(room.packInfo.pairKey);
   }
 
+  const prevPlayerCount = state.room?.players?.length || 0;
+  if (prevPhase === 'lobby' && room.phase === 'lobby' && room.players.length > prevPlayerCount) {
+    playSound('join');
+  }
+
   if (prevPhase !== room.phase) {
     if (room.phase === 'simple_play' || room.phase === 'full_speaking') playSound('deal');
-    if (room.phase === 'simple_reveal' || room.phase === 'full_gameover') playSound('reveal');
+    if (room.phase === 'simple_reveal') playSound('reveal');
+    if (room.phase === 'full_gameover') {
+      playSound(room.winner?.team === 'civilian' ? 'win_civ' : 'win_imp');
+    }
+    if (room.phase === 'full_vote_result') {
+      playSound(room.lastEliminated?.wasTie ? 'tie' : 'eliminated');
+    }
+    if (room.phase === 'full_mrwhite_guess') {
+      playSound('mrwhite');
+    }
     if (room.phase === 'full_voting') {
       playSound('myturn');
       showToast('🗳️ ถึงเวลาโหวตจับสายลับแล้ว!');
