@@ -16,6 +16,25 @@ function getSessionId() {
   return id;
 }
 
+// Persistent device-level word history so words don't repeat across rooms/reloads
+function getSeenPairKeys() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('ti_seen_pairs') || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function rememberPairKey(key) {
+  if (!key || String(key).startsWith('custom:')) return;
+  try {
+    const list = getSeenPairKeys().filter((k) => k !== key);
+    list.push(key);
+    localStorage.setItem('ti_seen_pairs', JSON.stringify(list.slice(-200)));
+  } catch (_) {}
+}
+
 const state = {
   sessionId: getSessionId(),
   name: localStorage.getItem('ti_name') || '',
@@ -386,10 +405,14 @@ function initHome() {
     const name = $('#input-name').value.trim();
     if (!name) return showToast('ใส่ชื่อเล่นก่อนนะ!');
     playSound('pop');
-    socket.emit('create_room', { sessionId: state.sessionId, name, avatar: state.avatar }, (res) => {
-      if (res.error) return showToast(res.error);
-      saveRoomUrl(res.code);
-    });
+    socket.emit(
+      'create_room',
+      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys() },
+      (res) => {
+        if (res.error) return showToast(res.error);
+        saveRoomUrl(res.code);
+      }
+    );
   });
 
   // 1-Tap Solo Mode with AI Bots!
@@ -399,13 +422,17 @@ function initHome() {
     $('#input-name').value = name;
     localStorage.setItem('ti_name', name);
     playSound('pop');
-    socket.emit('create_room', { sessionId: state.sessionId, name, avatar: state.avatar }, (res) => {
-      if (res.error) return showToast(res.error);
-      saveRoomUrl(res.code);
-      socket.emit('fill_bots', {}, (fillRes) => {
-        if (fillRes.ok) showToast('🤖 เติมบอท AI ครบ 4 คนแล้ว! เลือกหมวดแล้วกดเริ่มเกมได้เลย');
-      });
-    });
+    socket.emit(
+      'create_room',
+      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys() },
+      (res) => {
+        if (res.error) return showToast(res.error);
+        saveRoomUrl(res.code);
+        socket.emit('fill_bots', {}, (fillRes) => {
+          if (fillRes.ok) showToast('🤖 เติมบอท AI ครบ 4 คนแล้ว! เลือกหมวดแล้วกดเริ่มเกมได้เลย');
+        });
+      }
+    );
   });
 
   $('#btn-join-room').addEventListener('click', () => {
@@ -416,7 +443,7 @@ function initHome() {
     playSound('pop');
     socket.emit(
       'join_room',
-      { code, sessionId: state.sessionId, name, avatar: state.avatar },
+      { code, sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys() },
       (res) => {
         if (res.error) return showToast(res.error);
         saveRoomUrl(res.code);
@@ -427,7 +454,13 @@ function initHome() {
   if (roomFromUrl && state.name.trim()) {
     socket.emit(
       'join_room',
-      { code: roomFromUrl, sessionId: state.sessionId, name: state.name.trim(), avatar: state.avatar },
+      {
+        code: roomFromUrl,
+        sessionId: state.sessionId,
+        name: state.name.trim(),
+        avatar: state.avatar,
+        seenPairKeys: getSeenPairKeys(),
+      },
       (res) => {
         if (res.ok) saveRoomUrl(res.code);
       }
@@ -1402,6 +1435,7 @@ function renderGameOver(panel, room, isHost) {
         ${ranked
           .map((p, idx) => {
             const pts = w.pointsAwarded?.[p.id] || 0;
+            const reasonText = w.scoreReasons?.[p.id] || '';
             return `
               <div class="reveal-row role-${p.role}">
                 <div class="reveal-row-left">
@@ -1416,7 +1450,13 @@ function renderGameOver(panel, room, isHost) {
                 </div>
                 <div style="text-align:right;">
                   <div style="font-family:'Kanit',sans-serif; font-weight:800; font-size:1.05rem;">${p.score} แต้ม</div>
-                  ${pts > 0 ? `<div style="font-size:0.72rem; color:var(--mint-dark); font-weight:700;">+${pts} รอบนี้</div>` : ''}
+                  ${
+                    pts > 0
+                      ? `<div style="font-size:0.72rem; color:var(--mint-dark); font-weight:700;">+${pts} ${escapeHtml(reasonText)}</div>`
+                      : reasonText
+                      ? `<div style="font-size:0.72rem; color:var(--ink-muted);">${escapeHtml(reasonText)}</div>`
+                      : ''
+                  }
                 </div>
               </div>
             `;
@@ -1452,6 +1492,11 @@ socket.on('room_state', (room) => {
   const prevPhase = state.lastPhase;
   state.room = room;
   state.lastPhase = room.phase;
+
+  // Remember played word pair on this device so future rooms avoid repeating it
+  if (room.packInfo?.pairKey) {
+    rememberPairKey(room.packInfo.pairKey);
+  }
 
   if (prevPhase !== room.phase) {
     if (room.phase === 'simple_play' || room.phase === 'full_speaking') playSound('deal');

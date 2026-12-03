@@ -120,6 +120,7 @@ function createRoom(hostPlayer) {
     },
     customPairs: [], // { id, wordA, wordB, addedBy }
     usedPairKeys: new Set(),
+    deviceSeenOrder: new Map(), // pairKey -> recency score (higher = more recently seen across devices in room)
     currentPair: null,
     starterPlayerId: null,
     speakingOrder: [],
@@ -127,6 +128,7 @@ function createRoom(hostPlayer) {
     turnEndsAt: null,
     turnTimer: null,
     votes: {}, // voterId -> targetPlayerId
+    voteHistory: [], // { voterId, targetId, targetRole } across sub-rounds in this round
     clues: [], // { id, subRound, playerId, name, avatar, isBot, text, timestamp }
     chat: [], // { id, type: 'chat'|'clue'|'gm'|'vote', playerId, name, avatar, isBot, text, timestamp }
     botThinkingId: null,
@@ -162,6 +164,19 @@ function clearTurnTimer(room) {
     room.turnTimer = null;
   }
   room.turnEndsAt = null;
+}
+
+function mergeDeviceSeenKeys(room, seenPairKeys) {
+  if (!Array.isArray(seenPairKeys)) return;
+  const list = seenPairKeys.slice(-250);
+  const base = Date.now() - list.length * 1000;
+  list.forEach((key, idx) => {
+    const cleanKey = String(key || '').trim().slice(0, 120);
+    if (!cleanKey) return;
+    const score = base + idx * 1000;
+    const prev = room.deviceSeenOrder.get(cleanKey) || 0;
+    if (score > prev) room.deviceSeenOrder.set(cleanKey, score);
+  });
 }
 
 function pickWordPair(room) {
@@ -207,17 +222,32 @@ function pickWordPair(room) {
     }));
   }
 
-  let available = pool.filter((item) => !room.usedPairKeys.has(item.key));
-  if (available.length === 0) {
-    room.usedPairKeys.clear();
-    available = pool;
+  // Priority 1: Never used in this room AND never seen on any player's device!
+  let candidates = pool.filter(
+    (item) => !room.usedPairKeys.has(item.key) && !room.deviceSeenOrder.has(item.key)
+  );
+
+  // Priority 2: Not used in this room yet -> pick randomly from the least-recently-seen 35%
+  if (candidates.length === 0) {
+    let notUsedThisRoom = pool.filter((item) => !room.usedPairKeys.has(item.key));
+    if (notUsedThisRoom.length === 0) {
+      room.usedPairKeys.clear();
+      notUsedThisRoom = [...pool];
+    }
+    notUsedThisRoom.sort(
+      (a, b) => (room.deviceSeenOrder.get(a.key) || 0) - (room.deviceSeenOrder.get(b.key) || 0)
+    );
+    const oldestCount = Math.max(1, Math.ceil(notUsedThisRoom.length * 0.35));
+    candidates = notUsedThisRoom.slice(0, oldestCount);
   }
 
-  const chosen = available[Math.floor(Math.random() * available.length)];
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
   room.usedPairKeys.add(chosen.key);
+  room.deviceSeenOrder.set(chosen.key, Date.now());
 
   const flip = Math.random() < 0.5;
   return {
+    pairKey: chosen.key,
     civilianWord: flip ? chosen.wordA : chosen.wordB,
     imposterWord: flip ? chosen.wordB : chosen.wordA,
     packName: chosen.packName,
@@ -528,20 +558,36 @@ function checkWinCondition(room) {
   const aliveMrW = alive.filter((p) => p.role === 'mrwhite');
   const aliveBad = aliveImps.length + aliveMrW.length;
 
+  // Helper: check if a player actually voted for a real Imposter/Mr. White during this round
+  const votedRight = (playerId) =>
+    (room.voteHistory || []).some(
+      (v) => v.voterId === playerId && (v.targetRole === 'imposter' || v.targetRole === 'mrwhite')
+    );
+
   if (aliveBad === 0) {
     const pointsAwarded = {};
+    const scoreReasons = {};
     for (const p of room.players) {
       if (p.role === 'civilian') {
-        const pts = p.eliminated ? 1 : 2;
-        p.score += pts;
-        pointsAwarded[p.id] = pts;
+        if (votedRight(p.id)) {
+          p.score += 2;
+          pointsAwarded[p.id] = 2;
+          scoreReasons[p.id] = '🎯 โหวตถูกตัวสายลับ';
+        } else {
+          pointsAwarded[p.id] = 0;
+          scoreReasons[p.id] = '❌ โหวตพลาด';
+        }
+      } else {
+        pointsAwarded[p.id] = 0;
+        scoreReasons[p.id] = 'โดนจับได้';
       }
     }
     room.winner = {
       team: 'civilian',
       title: 'ฝ่ายชาวบ้านชนะ! 🎉',
-      reason: 'จับสายลับและผู้แฝงตัวได้ครบทุกคนแล้ว!',
+      reason: 'จับสายลับและผู้แฝงตัวได้ครบทุกคนแล้ว! (แจกแต้มเฉพาะคนที่โหวตถูกตัว)',
       pointsAwarded,
+      scoreReasons,
     };
     room.phase = 'full_gameover';
     triggerGmCommentary(room, 'gameover', { winnerTitle: room.winner.title });
@@ -550,11 +596,20 @@ function checkWinCondition(room) {
 
   if (aliveCivs.length <= 1 || aliveBad >= aliveCivs.length) {
     const pointsAwarded = {};
+    const scoreReasons = {};
     for (const p of room.players) {
       if (p.role === 'imposter' || p.role === 'mrwhite') {
         const pts = p.eliminated ? 1 : 3;
         p.score += pts;
         pointsAwarded[p.id] = pts;
+        scoreReasons[p.id] = p.eliminated ? '😈 ทีมสายลับชนะ' : '😈 เนียนจนรอด!';
+      } else if (votedRight(p.id)) {
+        p.score += 1;
+        pointsAwarded[p.id] = 1;
+        scoreReasons[p.id] = '🎯 จับพิรุธถูก (+1)';
+      } else {
+        pointsAwarded[p.id] = 0;
+        scoreReasons[p.id] = '❌ โหวตพลาด';
       }
     }
     const onlyMrW = aliveImps.length === 0 && aliveMrW.length > 0;
@@ -563,6 +618,7 @@ function checkWinCondition(room) {
       title: onlyMrW ? 'Mr. White เนียนจนชนะ! 🕵️‍♂️' : 'ฝ่าย Imposter ชนะ! 😈',
       reason: 'สายลับอยู่รอดจนชาวบ้านเหลือจำนวนไม่พอจับแล้ว!',
       pointsAwarded,
+      scoreReasons,
     };
     room.phase = 'full_gameover';
     triggerGmCommentary(room, 'gameover', { winnerTitle: room.winner.title });
@@ -616,10 +672,16 @@ function resolveVotes(room) {
 
   for (const [voterId, targetId] of Object.entries(room.votes)) {
     const voter = room.players.find((p) => p.id === voterId);
+    const target = room.players.find((p) => p.id === targetId);
     if (!voter || voter.eliminated) continue;
     if (tally[targetId] !== undefined) {
       tally[targetId] += 1;
       votersByTarget[targetId].push(voter.name);
+      room.voteHistory.push({
+        voterId,
+        targetId,
+        targetRole: target?.role || null,
+      });
     }
   }
 
@@ -700,6 +762,7 @@ function startNewRound(room) {
   room.roundNumber += 1;
   room.subRound = 1;
   room.votes = {};
+  room.voteHistory = [];
   room.clues = [];
   room.botThinkingId = null;
   room.lastEliminated = null;
@@ -808,6 +871,7 @@ function buildStateForPlayer(room, viewerId) {
       : null,
     packInfo: room.currentPair
       ? {
+          pairKey: room.currentPair.pairKey,
           packName: room.currentPair.packName,
           packEmoji: room.currentPair.packEmoji,
           civilianWord: revealAll ? room.currentPair.civilianWord : null,
@@ -878,7 +942,7 @@ function addOneBotToRoom(room) {
 // Socket.IO Event Handlers
 // ==========================================
 io.on('connection', (socket) => {
-  socket.on('create_room', ({ sessionId, name, avatar }, cb = () => {}) => {
+  socket.on('create_room', ({ sessionId, name, avatar, seenPairKeys }, cb = () => {}) => {
     const cleanName = String(name || '').trim().slice(0, 18);
     if (!cleanName) return cb({ error: 'กรุณาใส่ชื่อเล่นก่อนนะครับ' });
 
@@ -896,15 +960,18 @@ io.on('connection', (socket) => {
     };
 
     const room = createRoom(player);
+    mergeDeviceSeenKeys(room, seenPairKeys);
     socket.join(room.code);
     cb({ ok: true, code: room.code });
     broadcastRoom(room);
   });
 
-  socket.on('join_room', ({ code, sessionId, name, avatar }, cb = () => {}) => {
+  socket.on('join_room', ({ code, sessionId, name, avatar, seenPairKeys }, cb = () => {}) => {
     const cleanCode = String(code || '').trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) return cb({ error: 'ไม่พบห้องนี้ครับ ลองเช็กรหัสห้องอีกครั้งนะ' });
+
+    mergeDeviceSeenKeys(room, seenPairKeys);
 
     const existing = room.players.find((p) => p.id === sessionId && !p.isBot);
     if (existing) {
