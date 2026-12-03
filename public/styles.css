@@ -1519,3 +1519,53 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 .btn-speak-mini:hover {
   opacity: 1;
 }
+
+.chat-msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chat-reply-quote {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  background: rgba(30, 27, 75, 0.05);
+  border-left: 3px solid var(--secondary);
+  padding: 4px 8px;
+  border-radius: 0 8px 8px 0;
+  margin-bottom: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reply-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #f5f3ff;
+  border: 1.5px solid #c4b5fd;
+  border-radius: 12px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  color: var(--secondary-dark);
+}
+
+.reply-preview-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reply-cancel-btn {
+  background: none;
+  border: none;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 2px 5px;
+  flex-shrink: 0;
+}

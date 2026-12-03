@@ -1,4 +1,4 @@
-const CACHE_NAME = 'thai-imposter-v7';
+const CACHE_NAME = 'thai-imposter-v8';
 const SHELL_ASSETS = [
   '/',
   '/styles.css',

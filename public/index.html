@@ -309,6 +309,10 @@
         <div id="chat-feed" class="chat-feed">
           <div class="chat-empty">ยังไม่มีข้อความ — พิมพ์หรือกดไมค์คุยกับเพื่อนและบอทได้เลย!</div>
         </div>
+        <div id="reply-preview" class="reply-preview hidden">
+          <div class="reply-preview-text">↩️ ตอบกลับ <strong id="reply-preview-name"></strong>: <span id="reply-preview-body"></span></div>
+          <button id="btn-cancel-reply" type="button" class="reply-cancel-btn" title="ยกเลิกการตอบกลับ">✕</button>
+        </div>
         <div class="chat-input-row">
           <button id="btn-chat-mic" type="button" class="btn-mic" title="พูดภาษาไทย (Speech-to-Text)">🎤</button>
           <input id="input-chat" type="text" class="input-sm" placeholder="พิมพ์แชทคุยปั่นหรือจับผิด..." maxlength="160" autocomplete="off" />

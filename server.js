@@ -1289,13 +1289,23 @@ io.on('connection', (socket) => {
     cb({ error: 'ไม่ได้อยู่ในช่วงพูดใบ้ครับ' });
   });
 
-  // Free live discussion chat (for remote players + interactive AI bot banter!)
-  socket.on('send_chat', ({ text }, cb = () => {}) => {
+  // Free live discussion chat (for remote players + interactive AI bot banter + Reply/Quote!)
+  socket.on('send_chat', ({ text, replyTo }, cb = () => {}) => {
     const found = findPlayerRoom(socket.id);
     if (!found) return cb({ error: 'ไม่พบห้อง' });
     const { room, player } = found;
     const cleanText = String(text || '').trim().slice(0, 160);
     if (!cleanText) return cb({ error: 'ข้อความว่างเปล่า' });
+
+    const cleanReply =
+      replyTo && replyTo.name && replyTo.text
+        ? {
+            id: String(replyTo.id || '').slice(0, 40),
+            playerId: String(replyTo.playerId || '').slice(0, 60),
+            name: String(replyTo.name).slice(0, 24),
+            text: String(replyTo.text).slice(0, 70),
+          }
+        : null;
 
     pushChat(room, {
       type: 'chat',
@@ -1304,6 +1314,7 @@ io.on('connection', (socket) => {
       avatar: player.avatar,
       isBot: false,
       text: cleanText,
+      replyTo: cleanReply,
     });
     cb({ ok: true });
     broadcastRoom(room);
@@ -1313,11 +1324,17 @@ io.on('connection', (socket) => {
     const now = Date.now();
     if (aliveBots.length > 0 && now - (room.lastBotChatReplyAt || 0) > 4000) {
       room.lastBotChatReplyAt = now;
-      // Prefer a bot whose name was mentioned in the chat message
-      const mentioned = aliveBots.find((b) => {
-        const shortName = b.name.replace(/\s*AI$/i, '').trim();
-        return cleanText.includes(shortName) || cleanText.includes(b.name);
-      });
+      // Priority 1: Bot whose message was directly replied to!
+      const repliedBot = cleanReply
+        ? aliveBots.find((b) => b.id === cleanReply.playerId || b.name === cleanReply.name)
+        : null;
+      // Priority 2: Bot whose name was mentioned in the chat message
+      const mentioned =
+        repliedBot ||
+        aliveBots.find((b) => {
+          const shortName = b.name.replace(/\s*AI$/i, '').trim();
+          return cleanText.includes(shortName) || cleanText.includes(b.name);
+        });
       const responder = mentioned || aliveBots[Math.floor(Math.random() * aliveBots.length)];
       const roomCode = room.code;
 
@@ -1340,6 +1357,11 @@ io.on('connection', (socket) => {
           avatar: responder.avatar,
           isBot: true,
           text: reply,
+          replyTo: {
+            playerId: player.id,
+            name: player.name,
+            text: cleanText.slice(0, 70),
+          },
         });
         broadcastRoom(room);
       }, 1400);

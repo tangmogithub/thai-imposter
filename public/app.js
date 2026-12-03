@@ -46,6 +46,7 @@ const state = {
   room: null,
   lastPhase: null,
   timerInterval: null,
+  replyTo: null, // { id, playerId, name, text }
 };
 
 // ==========================================
@@ -704,6 +705,12 @@ function initLobbyEvents() {
   });
 
   // Unified Online Chat & Clue Input (switches mode automatically when it's your turn to give a clue!)
+  const clearReply = () => {
+    state.replyTo = null;
+    $('#reply-preview')?.classList.add('hidden');
+  };
+  $('#btn-cancel-reply')?.addEventListener('click', clearReply);
+
   const sendChatOrClue = () => {
     const input = $('#input-chat');
     const text = input.value.trim();
@@ -714,16 +721,17 @@ function initLobbyEvents() {
       !r.me?.eliminated &&
       ((r.phase === 'full_speaking' && r.currentSpeakerId === r.me?.id) || r.phase === 'simple_play');
 
-    if (isMyClueTurn) {
+    if (isMyClueTurn && !state.replyTo) {
       playSound('pop');
       socket.emit('submit_clue', { text }, (res) => {
         if (res.error) return showToast(res.error);
         input.value = '';
       });
     } else {
-      socket.emit('send_chat', { text }, (res) => {
+      socket.emit('send_chat', { text, replyTo: state.replyTo }, (res) => {
         if (res.error) return showToast(res.error);
         input.value = '';
+        clearReply();
       });
     }
   };
@@ -896,6 +904,9 @@ function renderChatFeed(room) {
           : m.type === 'vote'
           ? '<span class="chat-tag vote-tag">🗳️ สงสัย</span>'
           : '';
+      const replyHtml = m.replyTo
+        ? `<div class="chat-reply-quote">↩️ <strong>${escapeHtml(m.replyTo.name)}</strong>: ${escapeHtml(m.replyTo.text)}</div>`
+        : '';
       return `
         <div class="chat-msg type-${m.type}">
           <div class="chat-msg-head">
@@ -904,8 +915,16 @@ function renderChatFeed(room) {
               <span>${escapeHtml(m.name)}</span>
               ${badge}
             </div>
-            <button type="button" class="btn-speak-mini" data-speak="${escapeHtml(m.text)}" data-speaker="${escapeHtml(m.playerId)}" title="ฟังเสียงอ่าน">🔊</button>
+            <div class="chat-msg-actions">
+              ${
+                m.type !== 'gm'
+                  ? `<button type="button" class="btn-speak-mini btn-reply-mini" data-reply-id="${escapeHtml(m.id)}" data-reply-pid="${escapeHtml(m.playerId)}" data-reply-name="${escapeHtml(m.name)}" data-reply-text="${escapeHtml(m.text)}" title="ตอบกลับข้อความนี้">↩️</button>`
+                  : ''
+              }
+              <button type="button" class="btn-speak-mini btn-tts-mini" data-speak="${escapeHtml(m.text)}" data-speaker="${escapeHtml(m.playerId)}" title="ฟังเสียงอ่าน">🔊</button>
+            </div>
           </div>
+          ${replyHtml}
           <div>${escapeHtml(m.text)}</div>
         </div>
       `;
@@ -914,9 +933,25 @@ function renderChatFeed(room) {
 
   feed.scrollTop = feed.scrollHeight;
 
-  feed.querySelectorAll('.btn-speak-mini').forEach((btn) => {
+  feed.querySelectorAll('.btn-tts-mini').forEach((btn) => {
     btn.addEventListener('click', () => {
       speakThai(btn.dataset.speak, btn.dataset.speaker, true);
+    });
+  });
+
+  feed.querySelectorAll('.btn-reply-mini').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.replyTo = {
+        id: btn.dataset.replyId,
+        playerId: btn.dataset.replyPid,
+        name: btn.dataset.replyName,
+        text: btn.dataset.replyText,
+      };
+      $('#reply-preview-name').textContent = state.replyTo.name;
+      $('#reply-preview-body').textContent = state.replyTo.text;
+      $('#reply-preview')?.classList.remove('hidden');
+      $('#input-chat')?.focus();
+      playSound('pop');
     });
   });
 }
