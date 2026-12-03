@@ -55,7 +55,11 @@
         </div>
 
         <button id="btn-create-room" class="btn btn-primary btn-block btn-lg">
-          🎉 สร้างห้องใหม่
+          🎉 สร้างห้องใหม่ (ชวนเพื่อน)
+        </button>
+
+        <button id="btn-play-solo" class="btn btn-yellow btn-block" style="margin-top: 10px; padding: 11px 16px;">
+          🤖 เล่นคนเดียวกับบอท AI ทันที!
         </button>
 
         <div class="divider"><span>หรือเข้าห้องเพื่อน</span></div>
@@ -103,7 +107,11 @@
       <div class="topbar">
         <button id="btn-leave-lobby" class="btn-icon" title="ออกจากห้อง">← ออก</button>
         <div class="topbar-title">ห้องรอเล่น</div>
-        <button id="btn-sound-lobby" class="btn-icon sound-toggle" title="เปิด/ปิดเสียง">🔊</button>
+        <div class="audio-pills">
+          <button class="btn-icon bgm-toggle" title="เปิด/ปิดเพลง BGM">🎵</button>
+          <button class="btn-icon tts-toggle" title="เปิด/ปิดเสียงพากย์ TTS">🗣️</button>
+          <button id="btn-sound-lobby" class="btn-icon sound-toggle" title="เปิด/ปิดเอฟเฟกต์">🔊</button>
+        </div>
       </div>
 
       <!-- Room Code Share Card -->
@@ -118,13 +126,17 @@
         </div>
       </div>
 
-      <!-- Players List -->
+      <!-- Players List + AI Bots -->
       <div class="card">
         <div class="card-header">
           <h2>👥 ผู้เล่นในห้อง (<span id="lobby-player-count">0</span>)</h2>
-          <span class="hint-pill">ขั้นต่ำ 3 คน</span>
+          <span id="ai-status-pill" class="hint-pill">🤖 บอทพร้อม</span>
         </div>
         <div id="lobby-players" class="players-grid"></div>
+        <div id="bot-controls" class="bot-controls">
+          <button id="btn-add-bot" class="btn btn-sm btn-purple">🤖 + เพิ่มบอท AI</button>
+          <button id="btn-fill-bots" class="btn btn-sm btn-yellow">⚡ เติมบอทให้ครบ 4 คน</button>
+        </div>
       </div>
 
       <!-- Mode Switcher -->
@@ -192,6 +204,15 @@
         </div>
         <div id="packs-grid" class="packs-grid"></div>
 
+        <!-- AI Theme Pack Generator -->
+        <div class="ai-pack-box">
+          <div class="ai-pack-title">🤖 ให้ AI คิดชุดคำศัพท์ไทยตามธีมสดๆ</div>
+          <div class="ai-pack-row">
+            <input id="input-ai-theme" type="text" class="input-sm" placeholder="เช่น ของกินหน้าโรงเรียน, อนิเมะ, ดาราไทย..." maxlength="60" />
+            <button id="btn-gen-ai-pack" class="btn btn-sm btn-secondary">✨ คิดคำให้ที</button>
+          </div>
+        </div>
+
         <!-- Custom Words Section -->
         <div class="custom-box">
           <div class="custom-header">
@@ -235,7 +256,11 @@
           <span id="game-room-badge" class="pill pill-code">----</span>
           <span id="game-round-badge" class="pill pill-round">รอบที่ 1</span>
         </div>
-        <button id="btn-sound-game" class="btn-icon sound-toggle" title="เปิด/ปิดเสียง">🔊</button>
+        <div class="audio-pills">
+          <button class="btn-icon bgm-toggle" title="เปิด/ปิดเพลง BGM">🎵</button>
+          <button class="btn-icon tts-toggle" title="เปิด/ปิดเสียงพากย์ TTS">🗣️</button>
+          <button id="btn-sound-game" class="btn-icon sound-toggle" title="เปิด/ปิดเอฟเฟกต์">🔊</button>
+        </div>
       </div>
 
       <!-- Secret Word Card (Hold to Peek) -->
@@ -261,6 +286,22 @@
 
       <!-- Dynamic Phase Container -->
       <div id="phase-panel" class="phase-panel"></div>
+
+      <!-- Live Clue Board & Online Discussion Chat -->
+      <div id="chat-card" class="card chat-card">
+        <div class="card-header">
+          <h2>💬 คำใบ้ & แชทจับผิดออนไลน์</h2>
+          <span class="hint-pill">แตะ 🔊 ฟังเสียง</span>
+        </div>
+        <div id="chat-feed" class="chat-feed">
+          <div class="chat-empty">ยังไม่มีข้อความ — พิมพ์หรือกดไมค์คุยกับเพื่อนและบอทได้เลย!</div>
+        </div>
+        <div class="chat-input-row">
+          <button id="btn-chat-mic" type="button" class="btn-mic" title="พูดภาษาไทย (Speech-to-Text)">🎤</button>
+          <input id="input-chat" type="text" class="input-sm" placeholder="พิมพ์แชทคุยปั่นหรือจับผิด..." maxlength="160" autocomplete="off" />
+          <button id="btn-send-chat" type="button" class="btn btn-sm btn-secondary">ส่ง</button>
+        </div>
+      </div>
     </section>
   </div>
 

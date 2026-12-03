@@ -1,12 +1,12 @@
 /* ==========================================
- * ใครเนียน? (Thai Imposter) - Client App
+ * ใครเนียน? (Thai Imposter) - Client App v2
+ * Online Multiplayer + AI Bots + STT/TTS + BGM + PWA
  * ========================================== */
 
 const socket = io();
 
 const AVATARS = ['🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🐯', '🦁', '🐮', '🐷', '🐰', '🐻', '🐙', '🦄', '🐤', '🦖'];
 
-// Persistent session ID so mobile users can refresh/switch apps without losing their seat
 function getSessionId() {
   let id = localStorage.getItem('ti_session_id');
   if (!id) {
@@ -21,6 +21,8 @@ const state = {
   name: localStorage.getItem('ti_name') || '',
   avatar: localStorage.getItem('ti_avatar') || AVATARS[0],
   soundEnabled: localStorage.getItem('ti_sound') !== 'off',
+  bgmEnabled: false, // user-activated toggle so it respects mobile autoplay policy
+  ttsEnabled: localStorage.getItem('ti_tts') !== 'off',
   packs: [],
   room: null,
   lastPhase: null,
@@ -28,27 +30,38 @@ const state = {
 };
 
 // ==========================================
-// Lightweight Web Audio Sound Effects
+// Web Audio: Sound FX + Procedural Party BGM
 // ==========================================
 let audioCtx = null;
+let bgmTimer = null;
+let bgmStep = 0;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
 function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08) {
   if (!state.soundEnabled) return;
   try {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC();
-    }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(ctx.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+    osc.stop(ctx.currentTime + duration);
   } catch (_) {}
 }
 
@@ -64,6 +77,121 @@ function playSound(kind) {
     setTimeout(() => playTone(784, 0.22, 'triangle', 0.1), 200);
   }
   if (kind === 'vote') playTone(380, 0.1, 'sine', 0.08);
+  if (kind === 'chat') playTone(620, 0.06, 'sine', 0.04);
+}
+
+// Gentle procedural party BGM loop (marimba chill in lobby/speaking, suspense pulse in voting)
+function stopBgm() {
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+  }
+}
+
+function startBgm() {
+  stopBgm();
+  if (!state.bgmEnabled) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+
+  const chillNotes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
+  const tenseNotes = [146.83, 146.83, 155.56, 146.83, 130.81, 146.83, 164.81, 146.83];
+
+  bgmTimer = setInterval(() => {
+    if (!state.bgmEnabled) return stopBgm();
+    try {
+      const c = ensureAudioCtx();
+      if (!c) return;
+      const isTense = state.room?.phase === 'full_voting' || state.room?.phase === 'full_mrwhite_guess';
+      const notes = isTense ? tenseNotes : chillNotes;
+      const freq = notes[bgmStep % notes.length];
+      bgmStep += 1;
+
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = isTense ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, c.currentTime);
+      gain.gain.setValueAtTime(isTense ? 0.032 : 0.025, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0008, c.currentTime + 0.34);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start();
+      osc.stop(c.currentTime + 0.35);
+    } catch (_) {}
+  }, 420);
+}
+
+// ==========================================
+// Web Speech API: Thai TTS & STT
+// ==========================================
+const BOT_PITCH_MAP = {
+  bot_pa_jaew: { pitch: 1.25, rate: 1.02 },
+  bot_p_moo: { pitch: 0.85, rate: 1.08 },
+  bot_nong_jam: { pitch: 1.15, rate: 1.06 },
+  bot_boss: { pitch: 0.78, rate: 0.96 },
+  bot_mint: { pitch: 1.3, rate: 1.05 },
+  gm: { pitch: 1.08, rate: 1.08 },
+};
+
+function speakThai(text, speakerKey = 'default', force = false) {
+  if (!force && !state.ttsEnabled) return;
+  if (!('speechSynthesis' in window) || !text) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}]/gu, ''));
+    utter.lang = 'th-TH';
+    const profile = BOT_PITCH_MAP[speakerKey] || { pitch: 1.0, rate: 1.04 };
+    utter.pitch = profile.pitch;
+    utter.rate = profile.rate;
+
+    const voices = window.speechSynthesis.getVoices();
+    const thaiVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('th'));
+    if (thaiVoice) utter.voice = thaiVoice;
+
+    window.speechSynthesis.speak(utter);
+  } catch (_) {}
+}
+
+let activeRecognition = null;
+function startVoiceInput(inputEl, micBtn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showToast('เบราว์เซอร์นี้ยังไม่รองรับไมค์แปลงเสียง (แนะนำ Chrome/Safari ล่าสุด)');
+    return;
+  }
+  if (activeRecognition) {
+    try {
+      activeRecognition.stop();
+    } catch (_) {}
+    activeRecognition = null;
+    micBtn.classList.remove('listening');
+    return;
+  }
+
+  const rec = new SR();
+  rec.lang = 'th-TH';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  activeRecognition = rec;
+  micBtn.classList.add('listening');
+  showToast('🎤 กำลังฟังเสียงภาษาไทย... พูดได้เลยครับ!');
+
+  rec.onresult = (event) => {
+    const transcript = event.results?.[0]?.[0]?.transcript || '';
+    if (transcript && inputEl) {
+      inputEl.value = (inputEl.value ? inputEl.value + ' ' : '') + transcript.trim();
+      inputEl.focus();
+      playSound('pop');
+    }
+  };
+  rec.onerror = (e) => {
+    if (e.error !== 'aborted') showToast('รับเสียงไม่ชัดเจน ลองกดไมค์พูดใหม่อีกครั้งนะครับ');
+  };
+  rec.onend = () => {
+    activeRecognition = null;
+    micBtn.classList.remove('listening');
+  };
+  rec.start();
 }
 
 // ==========================================
@@ -94,9 +222,20 @@ function showScreen(id) {
   $(`#screen-${id}`).classList.add('active');
 }
 
-function updateSoundIcons() {
+function updateAudioIcons() {
   $$('.sound-toggle').forEach((btn) => {
     btn.textContent = state.soundEnabled ? '🔊' : '🔇';
+    btn.classList.toggle('active-pill', state.soundEnabled);
+  });
+  $$('.bgm-toggle').forEach((btn) => {
+    btn.textContent = state.bgmEnabled ? '🎵' : '🎶';
+    btn.classList.toggle('active-pill', state.bgmEnabled);
+    btn.style.opacity = state.bgmEnabled ? '1' : '0.55';
+  });
+  $$('.tts-toggle').forEach((btn) => {
+    btn.textContent = state.ttsEnabled ? '🗣️' : '🤫';
+    btn.classList.toggle('active-pill', state.ttsEnabled);
+    btn.style.opacity = state.ttsEnabled ? '1' : '0.55';
   });
 }
 
@@ -131,7 +270,6 @@ function initHome() {
     localStorage.setItem('ti_name', state.name);
   });
 
-  // Pre-fill room code from URL ?room=XXXX
   const urlParams = new URLSearchParams(window.location.search);
   const roomFromUrl = (urlParams.get('room') || '').trim().toUpperCase();
   if (roomFromUrl) {
@@ -145,7 +283,6 @@ function initHome() {
     setTimeout(() => $('#input-name').focus(), 150);
   }
 
-  // Enter key shortcuts
   $('#input-name').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       if ($('#input-room-code').value.trim()) $('#btn-join-room').click();
@@ -158,6 +295,9 @@ function initHome() {
   $('#input-custom-b').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') $('#btn-add-custom').click();
   });
+  $('#input-ai-theme')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('#btn-gen-ai-pack').click();
+  });
 
   $('#btn-create-room').addEventListener('click', () => {
     const name = $('#input-name').value.trim();
@@ -166,6 +306,22 @@ function initHome() {
     socket.emit('create_room', { sessionId: state.sessionId, name, avatar: state.avatar }, (res) => {
       if (res.error) return showToast(res.error);
       saveRoomUrl(res.code);
+    });
+  });
+
+  // 1-Tap Solo Mode with AI Bots!
+  $('#btn-play-solo')?.addEventListener('click', () => {
+    const name = $('#input-name').value.trim() || 'ผู้เล่น 1';
+    state.name = name;
+    $('#input-name').value = name;
+    localStorage.setItem('ti_name', name);
+    playSound('pop');
+    socket.emit('create_room', { sessionId: state.sessionId, name, avatar: state.avatar }, (res) => {
+      if (res.error) return showToast(res.error);
+      saveRoomUrl(res.code);
+      socket.emit('fill_bots', {}, (fillRes) => {
+        if (fillRes.ok) showToast('🤖 เติมบอท AI ครบ 4 คนแล้ว! เลือกหมวดแล้วกดเริ่มเกมได้เลย');
+      });
     });
   });
 
@@ -185,7 +341,6 @@ function initHome() {
     );
   });
 
-  // Auto-rejoin if user had a saved room & name in URL
   if (roomFromUrl && state.name.trim()) {
     socket.emit(
       'join_room',
@@ -209,9 +364,6 @@ function clearRoomUrl() {
   window.history.replaceState({}, '', url.toString());
 }
 
-// ==========================================
-// Fetch Word Packs
-// ==========================================
 async function loadPacks() {
   try {
     const res = await fetch('/api/packs');
@@ -222,7 +374,7 @@ async function loadPacks() {
 }
 
 // ==========================================
-// Lobby Interactions
+// Lobby & Audio Events
 // ==========================================
 function initLobbyEvents() {
   $('#btn-leave-lobby').addEventListener('click', () => {
@@ -236,8 +388,37 @@ function initLobbyEvents() {
     btn.addEventListener('click', () => {
       state.soundEnabled = !state.soundEnabled;
       localStorage.setItem('ti_sound', state.soundEnabled ? 'on' : 'off');
-      updateSoundIcons();
+      updateAudioIcons();
       if (state.soundEnabled) playSound('pop');
+    });
+  });
+
+  $$('.bgm-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.bgmEnabled = !state.bgmEnabled;
+      updateAudioIcons();
+      if (state.bgmEnabled) {
+        startBgm();
+        showToast('🎵 เปิดดนตรีประกอบปาร์ตี้แล้ว!');
+      } else {
+        stopBgm();
+        showToast('ปิดดนตรีประกอบแล้ว');
+      }
+    });
+  });
+
+  $$('.tts-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.ttsEnabled = !state.ttsEnabled;
+      localStorage.setItem('ti_tts', state.ttsEnabled ? 'on' : 'off');
+      updateAudioIcons();
+      if (state.ttsEnabled) {
+        showToast('🗣️ เปิดเสียงพากย์ภาษาไทยแล้ว!');
+        speakThai('เปิดเสียงพากย์เรียบร้อยแล้วครับ', 'gm', true);
+      } else {
+        window.speechSynthesis?.cancel();
+        showToast('ปิดเสียงพากย์แล้ว');
+      }
     });
   });
 
@@ -272,6 +453,40 @@ function initLobbyEvents() {
   $('#btn-close-qr').addEventListener('click', () => $('#modal-qr').classList.add('hidden'));
   $('.modal-backdrop').addEventListener('click', () => $('#modal-qr').classList.add('hidden'));
 
+  // AI Bot buttons
+  $('#btn-add-bot')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('add_bot', {}, (res) => {
+      if (res.error) return showToast(res.error);
+      showToast(`🤖 เชิญ ${res.botName} เข้าห้องแล้ว!`);
+    });
+  });
+
+  $('#btn-fill-bots')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('fill_bots', {}, (res) => {
+      if (res.error) return showToast(res.error);
+      showToast(`🤖 เติมบอท AI เพิ่ม ${res.added} ตัว (ปรับเป็นโหมด Full Game ให้แล้ว!)`);
+    });
+  });
+
+  // AI Theme Pack Generator
+  $('#btn-gen-ai-pack')?.addEventListener('click', () => {
+    const theme = $('#input-ai-theme').value.trim();
+    if (!theme) return showToast('พิมพ์ธีมที่อยากให้ AI คิดคำก่อนนะ!');
+    const btn = $('#btn-gen-ai-pack');
+    btn.disabled = true;
+    btn.textContent = '⏳ กำลังคิด...';
+    socket.emit('generate_ai_pack', { theme }, (res) => {
+      btn.disabled = false;
+      btn.textContent = '✨ คิดคำให้ที';
+      if (res.error) return showToast(res.error);
+      $('#input-ai-theme').value = '';
+      playSound('reveal');
+      showToast(`✨ AI คิดคู่คำธีม "${theme}" เพิ่มเข้ากอง ${res.count} คู่แล้ว!`);
+    });
+  });
+
   // Mode buttons
   $$('.mode-card').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -281,7 +496,6 @@ function initLobbyEvents() {
     });
   });
 
-  // Stepper buttons
   $$('.step-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่ปรับได้ครับ');
@@ -293,7 +507,6 @@ function initLobbyEvents() {
     });
   });
 
-  // Full mode options
   $('#select-turn-seconds').addEventListener('change', (e) => {
     if (!state.room?.me?.isHost) return;
     socket.emit('update_settings', { turnSeconds: Number(e.target.value) });
@@ -304,7 +517,6 @@ function initLobbyEvents() {
     socket.emit('update_settings', { allowImposterFirst: e.target.checked });
   });
 
-  // Toggle all packs
   $('#btn-toggle-all-packs').addEventListener('click', () => {
     if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่เลือกหมวดได้ครับ');
     const allIds = state.packs.map((p) => p.id);
@@ -313,7 +525,6 @@ function initLobbyEvents() {
     socket.emit('update_settings', { selectedPacks: allSelected ? [allIds[0]] : allIds });
   });
 
-  // Custom word pair
   $('#btn-add-custom').addEventListener('click', () => {
     const wordA = $('#input-custom-a').value.trim();
     const wordB = $('#input-custom-b').value.trim();
@@ -339,7 +550,6 @@ function initLobbyEvents() {
     });
   });
 
-  // Start Game
   $('#btn-start-game').addEventListener('click', () => {
     playSound('deal');
     socket.emit('start_game', {}, (res) => {
@@ -347,7 +557,6 @@ function initLobbyEvents() {
     });
   });
 
-  // Game topbar back to lobby
   $('#btn-game-lobby').addEventListener('click', () => {
     if (!state.room?.me?.isHost) {
       if (confirm('ต้องการออกจากห้องนี้ใช่ไหม?')) {
@@ -361,6 +570,24 @@ function initLobbyEvents() {
     socket.emit('back_to_lobby', {}, (res) => {
       if (res.error) showToast(res.error);
     });
+  });
+
+  // Online Discussion Chat
+  const sendChatNow = () => {
+    const input = $('#input-chat');
+    const text = input.value.trim();
+    if (!text) return;
+    socket.emit('send_chat', { text }, (res) => {
+      if (res.error) return showToast(res.error);
+      input.value = '';
+    });
+  };
+  $('#btn-send-chat')?.addEventListener('click', sendChatNow);
+  $('#input-chat')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendChatNow();
+  });
+  $('#btn-chat-mic')?.addEventListener('click', () => {
+    startVoiceInput($('#input-chat'), $('#btn-chat-mic'));
   });
 }
 
@@ -393,19 +620,20 @@ function renderLobby(room) {
   $('#lobby-room-code').textContent = room.code;
   $('#lobby-player-count').textContent = room.players.length;
   $('#host-only-badge').textContent = isHost ? 'คุณคือหัวหน้าห้อง 👑' : 'หัวหน้าห้องตั้งค่า';
+  $('#ai-status-pill').textContent = room.aiConfigured ? '🤖 9router LLM พร้อม' : '🤖 โหมดบอทในตัว';
 
-  // Players list
   $('#lobby-players').innerHTML = room.players
     .map((p) => {
       const isMe = p.id === room.me?.id;
       const tags = [];
+      if (p.isBot) tags.push('🤖 บอท AI');
       if (p.isHost) tags.push('👑 หัวหน้า');
       if (isMe) tags.push('คุณ');
       if (p.score > 0) tags.push(`⭐ ${p.score}`);
       if (!p.connected) tags.push('หลุดการเชื่อมต่อ');
       const canKick = isHost && !p.isHost;
       return `
-        <div class="player-chip ${isMe ? 'is-me' : ''} ${p.connected ? '' : 'offline'}">
+        <div class="player-chip ${isMe ? 'is-me' : ''} ${p.isBot ? 'is-bot' : ''} ${p.connected ? '' : 'offline'}">
           <div class="player-avatar">${escapeHtml(p.avatar)}</div>
           <div class="player-meta">
             <div class="player-name">${escapeHtml(p.name)}</div>
@@ -423,23 +651,24 @@ function renderLobby(room) {
     });
   });
 
+  // Bot controls visibility (host only)
+  $('#bot-controls').classList.toggle('hidden', !isHost);
+  $('#btn-fill-bots').classList.toggle('hidden', room.players.length >= 4);
+
   // Mode
   $('#mode-simple').classList.toggle('active', room.settings.mode === 'simple');
   $('#mode-full').classList.toggle('active', room.settings.mode === 'full');
   $('#full-mode-options').classList.toggle('hidden', room.settings.mode !== 'full');
 
-  // Role counts
   $('#val-imposter').textContent = room.settings.imposterCount;
   $('#val-mrwhite').textContent = room.settings.mrWhiteCount;
   $$('.step-btn').forEach((b) => (b.disabled = !isHost));
 
-  // Full mode options
   $('#select-turn-seconds').value = String(room.settings.turnSeconds);
   $('#select-turn-seconds').disabled = !isHost;
   $('#check-imposter-first').checked = Boolean(room.settings.allowImposterFirst);
   $('#check-imposter-first').disabled = !isHost;
 
-  // Packs
   const selectedSet = new Set(room.settings.selectedPacks);
   $('#packs-grid').innerHTML = state.packs
     .map((p) => {
@@ -470,24 +699,67 @@ function renderLobby(room) {
     });
   });
 
-  // Custom words
   $('#custom-count').textContent = room.customPairCount;
   $('#custom-controls').classList.toggle('hidden', room.customPairCount === 0);
   $('#check-custom-only').checked = Boolean(room.settings.useCustomOnly);
   $('#check-custom-only').disabled = !isHost;
   $('#btn-clear-custom').classList.toggle('hidden', !isHost);
 
-  // Start button
   const connectedCount = room.players.filter((p) => p.connected).length;
   $('#btn-start-game').classList.toggle('hidden', !isHost);
   $('#waiting-host-msg').classList.toggle('hidden', isHost);
   $('#btn-start-game').disabled = connectedCount < 3;
   $('#btn-start-game').textContent =
     connectedCount < 3
-      ? `รอผู้เล่นอีก ${3 - connectedCount} คน (ครบ 3 คนเริ่มได้เลย)`
+      ? `รอผู้เล่นอีก ${3 - connectedCount} คน (หรือกดเติมบอท AI)`
       : room.settings.mode === 'simple'
       ? '⚡ แจกคำเริ่มเล่นทันที!'
       : '🏆 เริ่มเกมโหมด Full Game!';
+}
+
+// ==========================================
+// Render Chat & Clue Feed
+// ==========================================
+function renderChatFeed(room) {
+  const feed = $('#chat-feed');
+  if (!feed) return;
+  const msgs = room.chat || [];
+  if (msgs.length === 0) {
+    feed.innerHTML = `<div class="chat-empty">ยังไม่มีข้อความ — พิมพ์หรือกดไมค์คุยกับเพื่อนและบอทได้เลย!</div>`;
+    return;
+  }
+
+  feed.innerHTML = msgs
+    .map((m) => {
+      const badge =
+        m.type === 'clue'
+          ? '<span class="chat-tag">💡 คำใบ้</span>'
+          : m.type === 'vote'
+          ? '<span class="chat-tag vote-tag">🗳️ สงสัย</span>'
+          : '';
+      return `
+        <div class="chat-msg type-${m.type}">
+          <div class="chat-msg-head">
+            <div class="chat-sender">
+              <span>${escapeHtml(m.avatar || '💬')}</span>
+              <span>${escapeHtml(m.name)}</span>
+              ${badge}
+            </div>
+            <button type="button" class="btn-speak-mini" data-speak="${escapeHtml(m.text)}" data-speaker="${escapeHtml(m.playerId)}" title="ฟังเสียงอ่าน">🔊</button>
+          </div>
+          <div>${escapeHtml(m.text)}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  feed.scrollTop = feed.scrollHeight;
+
+  feed.querySelectorAll('.btn-speak-mini').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      speakThai(btn.dataset.speak, btn.dataset.speaker, true);
+    });
+  });
 }
 
 // ==========================================
@@ -511,7 +783,6 @@ function renderGame(room) {
   if (rc.mrWhiteCount > 0) roleParts.push(`🕵️ ${rc.mrWhiteCount} Mr.White`);
   $('#game-roles-chip').textContent = roleParts.join(' · ');
 
-  // Secret Card visibility (hide on gameover/simple_reveal since everything is already revealed)
   const hideSecretCard = room.phase === 'simple_reveal' || room.phase === 'full_gameover';
   $('#secret-card-wrap').classList.toggle('hidden', hideSecretCard);
 
@@ -529,11 +800,9 @@ function renderGame(room) {
     }
   }
 
-  // Stop previous timer loop
   clearInterval(state.timerInterval);
   state.timerInterval = null;
 
-  // Render phase-specific panel
   const panel = $('#phase-panel');
   if (room.phase === 'simple_play') {
     renderSimplePlay(panel, room, isHost);
@@ -550,10 +819,36 @@ function renderGame(room) {
   } else if (room.phase === 'full_gameover') {
     renderGameOver(panel, room, isHost);
   }
+
+  renderChatFeed(room);
+}
+
+function wireClueInputBox() {
+  const input = $('#input-clue');
+  const mic = $('#btn-clue-mic');
+  const btn = $('#btn-submit-clue');
+  if (!input || !btn) return;
+
+  const sendClue = () => {
+    const text = input.value.trim();
+    if (!text) return showToast('พิมพ์หรือกดไมค์พูดใบ้ก่อนส่งครับ');
+    playSound('pop');
+    socket.emit('submit_clue', { text }, (res) => {
+      if (res.error) return showToast(res.error);
+      input.value = '';
+    });
+  };
+  btn.addEventListener('click', sendClue);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendClue();
+  });
+  mic?.addEventListener('click', () => startVoiceInput(input, mic));
 }
 
 function renderSimplePlay(panel, room, isHost) {
   const starter = room.players.find((p) => p.id === room.starterPlayerId);
+  const thinkingBot = room.players.find((p) => p.id === room.botThinkingId);
+
   panel.innerHTML = `
     <div class="card spotlight-card">
       <div class="spotlight-label">🎤 คนเริ่มพูดใบ้คนแรก</div>
@@ -561,12 +856,24 @@ function renderSimplePlay(panel, room, isHost) {
         <span>${escapeHtml(starter?.avatar || '🎲')}</span>
         <span>${escapeHtml(starter?.name || '-')}</span>
       </div>
-      <p style="margin:4px 0 12px; font-size:0.86rem; color:var(--ink-muted);">
-        วนพูดใบ้ทีละคนตามวง แล้วคุยจับผิดกันหน้างานได้เลย!
+      <p style="margin:4px 0 10px; font-size:0.86rem; color:var(--ink-muted);">
+        คุยกันหน้างานได้เลย หรือถ้าอยู่คนละที่ พิมพ์/กดไมค์ส่งคำใบ้ด้านล่าง!
       </p>
       ${
+        thinkingBot
+          ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(thinkingBot.name)} กำลังคิดคำใบ้...</div>`
+          : ''
+      }
+      <div class="clue-input-box">
+        <div class="clue-input-row">
+          <button id="btn-clue-mic" type="button" class="btn-mic" title="กดพูดใบ้ภาษาไทย">🎤</button>
+          <input id="input-clue" type="text" class="input-sm" placeholder="พิมพ์หรือพูดคำใบ้ของคุณ..." maxlength="120" autocomplete="off" />
+          <button id="btn-submit-clue" type="button" class="btn btn-sm btn-primary">ส่งใบ้</button>
+        </div>
+      </div>
+      ${
         isHost
-          ? `<button id="btn-reroll-starter" class="btn btn-sm btn-ghost">🎲 สุ่มคนเริ่มใหม่</button>`
+          ? `<button id="btn-reroll-starter" class="btn btn-sm btn-ghost" style="margin-top:10px;">🎲 สุ่มคนเริ่มใหม่</button>`
           : ''
       }
     </div>
@@ -579,11 +886,11 @@ function renderSimplePlay(panel, room, isHost) {
         ${room.players
           .map(
             (p) => `
-          <div class="player-chip ${p.id === room.starterPlayerId ? 'is-me' : ''}">
+          <div class="player-chip ${p.id === room.starterPlayerId ? 'is-me' : ''} ${p.isBot ? 'is-bot' : ''}">
             <div class="player-avatar">${escapeHtml(p.avatar)}</div>
             <div class="player-meta">
               <div class="player-name">${escapeHtml(p.name)}</div>
-              <div class="player-sub">${p.id === room.starterPlayerId ? '🎤 เริ่มพูดคนแรก' : 'กำลังเล่น'}</div>
+              <div class="player-sub">${p.id === room.starterPlayerId ? '🎤 เริ่มพูดคนแรก' : p.isBot ? '🤖 บอท AI' : 'กำลังเล่น'}</div>
             </div>
           </div>
         `
@@ -602,6 +909,7 @@ function renderSimplePlay(panel, room, isHost) {
     </div>
   `;
 
+  wireClueInputBox();
   $('#btn-reroll-starter')?.addEventListener('click', () => {
     playSound('pop');
     socket.emit('reroll_starter');
@@ -679,6 +987,7 @@ function renderSimpleReveal(panel, room, isHost) {
 function renderFullSpeaking(panel, room, isHost) {
   const speaker = room.players.find((p) => p.id === room.currentSpeakerId);
   const isMyTurn = room.me?.id === room.currentSpeakerId;
+  const isBotTurn = Boolean(speaker?.isBot);
   const canAdvance = isHost || isMyTurn;
   const totalSec = Number(room.settings.turnSeconds) || 0;
 
@@ -690,13 +999,29 @@ function renderFullSpeaking(panel, room, isHost) {
         <span>${escapeHtml(speaker?.name || '-')}</span>
       </div>
       ${
-        isMyTurn
-          ? `<div style="color:var(--primary); font-weight:700; font-size:0.95rem;">ถึงตาคุณแล้ว! พูดใบ้คำของตัวเองเลย</div>`
-          : `<div style="color:var(--ink-muted); font-size:0.86rem;">ตั้งใจฟังเพื่อนใบ้ให้ดี จับพิรุธให้ได้!</div>`
+        isBotTurn
+          ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(speaker?.name || 'บอท')} กำลังคิดคำใบ้ภาษาไทย...</div>`
+          : isMyTurn
+          ? `<div style="color:var(--primary); font-weight:700; font-size:0.95rem;">ถึงตาคุณแล้ว! พิมพ์หรือกดไมค์พูดใบ้ได้เลย</div>`
+          : `<div style="color:var(--ink-muted); font-size:0.86rem;">ตั้งใจฟัง/อ่านคำใบ้เพื่อนให้ดี จับพิรุธให้ได้!</div>`
       }
 
       ${
-        totalSec > 0
+        isMyTurn
+          ? `
+        <div class="clue-input-box">
+          <div class="clue-input-row">
+            <button id="btn-clue-mic" type="button" class="btn-mic" title="กดพูดใบ้ภาษาไทย (STT)">🎤</button>
+            <input id="input-clue" type="text" class="input-sm" placeholder="พิมพ์หรือพูดคำใบ้สั้นๆ..." maxlength="120" autocomplete="off" />
+            <button id="btn-submit-clue" type="button" class="btn btn-sm btn-primary">ส่งใบ้</button>
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        totalSec > 0 && !isBotTurn
           ? `
         <div class="timer-bar-wrap">
           <div id="timer-bar-fill" class="timer-bar-fill"></div>
@@ -723,11 +1048,11 @@ function renderFullSpeaking(panel, room, isHost) {
 
       <div class="action-stack">
         ${
-          canAdvance
-            ? `<button id="btn-next-speaker" class="btn btn-primary btn-block btn-lg">
+          canAdvance && !isBotTurn
+            ? `<button id="btn-next-speaker" class="btn btn-ghost btn-block btn-sm">
                 ${
                   room.currentSpeakerIndex + 1 < room.speakingOrder.length
-                    ? 'พูดจบแล้ว ➡️ คนถัดไป'
+                    ? 'พูดปากเปล่าจบแล้ว ➡️ คนถัดไป'
                     : 'พูดครบแล้ว ➡️ ไปโหวตกันเลย!'
                 }
               </button>`
@@ -735,12 +1060,14 @@ function renderFullSpeaking(panel, room, isHost) {
         }
         ${
           isHost
-            ? `<button id="btn-skip-to-vote" class="btn btn-ghost btn-block btn-sm">🗳️ ข้ามไปโหวตเลย</button>`
+            ? `<button id="btn-skip-to-vote" class="btn btn-yellow btn-block btn-sm">🗳️ ข้ามไปโหวตเลย</button>`
             : ''
         }
       </div>
     </div>
   `;
+
+  if (isMyTurn) wireClueInputBox();
 
   $('#btn-next-speaker')?.addEventListener('click', () => {
     playSound('pop');
@@ -751,7 +1078,7 @@ function renderFullSpeaking(panel, room, isHost) {
     socket.emit('start_voting');
   });
 
-  if (totalSec > 0 && room.turnEndsAt) {
+  if (totalSec > 0 && room.turnEndsAt && !isBotTurn) {
     const updateTimer = () => {
       const leftMs = Math.max(0, room.turnEndsAt - Date.now());
       const leftSec = Math.ceil(leftMs / 1000);
@@ -782,7 +1109,7 @@ function renderFullVoting(panel, room, isHost) {
         ${
           amEliminated
             ? 'คุณถูกคัดออกไปแล้ว รอลุ้นเพื่อนๆ โหวตนะครับ'
-            : 'แตะเลือกคนที่คุณสงสัยว่าเป็น Imposter หรือ Mr. White'
+            : 'ย้อนอ่านคำใบ้ในแชทด้านล่าง แล้วแตะเลือกคนที่น่าสงสัยที่สุด!'
         }
       </p>
 
@@ -853,7 +1180,7 @@ function renderMrWhiteGuess(panel, room) {
           <button id="btn-submit-guess" class="btn btn-primary btn-block btn-lg">🎯 ส่งคำเดา!</button>
         </div>
       `
-          : `<div class="waiting-banner">⏳ กำลังลุ้น ${escapeHtml(target?.name || 'Mr. White')} พิมพ์เดาคำลับ...</div>`
+          : `<div class="waiting-banner">⏳ กำลังลุ้น ${escapeHtml(target?.name || 'Mr. White')} เดากลับ...</div>`
       }
     </div>
   `;
@@ -1026,6 +1353,18 @@ socket.on('room_state', (room) => {
   }
 });
 
+// Live chat & TTS announcement for incoming clues / AI GM / bot accusations
+socket.on('chat_event', (msg) => {
+  playSound('chat');
+  if (msg.type === 'gm') {
+    speakThai(msg.text, 'gm');
+  } else if (msg.type === 'clue' && msg.playerId !== state.sessionId) {
+    speakThai(`${msg.name} ใบ้ว่า ${msg.text}`, msg.playerId);
+  } else if (msg.type === 'vote' && msg.isBot) {
+    speakThai(`${msg.name} บอกว่า ${msg.text}`, msg.playerId);
+  }
+});
+
 socket.on('kicked', ({ message }) => {
   state.room = null;
   clearRoomUrl();
@@ -1034,7 +1373,6 @@ socket.on('kicked', ({ message }) => {
 });
 
 socket.on('connect', () => {
-  // Auto-rejoin if socket reconnects mid-game
   if (state.room?.code) {
     socket.emit('join_room', {
       code: state.room.code,
@@ -1067,12 +1405,10 @@ function initPWA() {
   const ua = navigator.userAgent || '';
   const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
 
-  // On iOS Safari, show the install card immediately with 2-step guide
   if (isIOS && installCard) {
     installCard.classList.remove('hidden');
   }
 
-  // On Android / Chrome / Edge, capture native install prompt
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -1109,7 +1445,7 @@ function initPWA() {
 
 // Boot
 (async function boot() {
-  updateSoundIcons();
+  updateAudioIcons();
   initPWA();
   await loadPacks();
   initHome();

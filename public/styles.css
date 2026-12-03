@@ -1296,3 +1296,197 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
     text-align: center;
   }
 }
+
+/* ==================== v2: AI BOTS, CHAT, VOICE & BGM ==================== */
+.audio-pills {
+  display: flex;
+  gap: 5px;
+}
+
+.audio-pills .btn-icon {
+  padding: 6px 9px;
+  font-size: 0.92rem;
+}
+
+.audio-pills .btn-icon.active-pill {
+  background: #ede9fe;
+  border-color: var(--secondary);
+}
+
+.bot-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.player-chip.is-bot {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.ai-pack-box {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  border: 2px solid #c4b5fd;
+  border-radius: 16px;
+  padding: 12px 13px;
+  margin-bottom: 12px;
+}
+
+.ai-pack-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--secondary-dark);
+  margin-bottom: 8px;
+}
+
+.ai-pack-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+/* Clue Input with STT Mic */
+.clue-input-box {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clue-input-row,
+.chat-input-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-mic {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: #f8fafc;
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.btn-mic.listening {
+  border-color: var(--danger);
+  background: #fee2e2;
+  animation: micPulse 1s infinite;
+}
+
+@keyframes micPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.bot-thinking-banner {
+  margin-top: 10px;
+  background: #ede9fe;
+  color: var(--secondary-dark);
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-block;
+}
+
+/* Live Chat & Clue Feed */
+.chat-card {
+  margin-top: 14px;
+}
+
+.chat-feed {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 2px 10px;
+  margin-bottom: 10px;
+}
+
+.chat-empty {
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  padding: 14px 8px;
+}
+
+.chat-msg {
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  background: #f8fafc;
+  border: 1.5px solid #f1f5f9;
+}
+
+.chat-msg.type-clue {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.chat-msg.type-gm {
+  background: linear-gradient(135deg, #ede9fe 0%, #f5f3ff 100%);
+  border-color: #c4b5fd;
+  color: var(--secondary-dark);
+  font-weight: 500;
+}
+
+.chat-msg.type-vote {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.chat-msg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.chat-sender {
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chat-tag {
+  font-size: 0.68rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fde68a;
+  color: #92400e;
+  font-weight: 700;
+}
+
+.chat-tag.vote-tag {
+  background: #fecdd3;
+  color: #9f1239;
+}
+
+.btn-speak-mini {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 2px 4px;
+  opacity: 0.7;
+}
+
+.btn-speak-mini:hover {
+  opacity: 1;
+}
