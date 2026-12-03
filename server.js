@@ -370,6 +370,20 @@ function advanceSpeaker(room) {
     room.currentSpeakerIndex += 1;
     broadcastRoom(room);
     startSpeakingTurn(room);
+  } else if (room.subRound === 1) {
+    // Finish speaking round 1 -> automatically start speaking round 2 before voting (no teasing after round 1!)
+    room.subRound = 2;
+    room.currentSpeakerIndex = 0;
+    pushChat(room, {
+      type: 'gm',
+      playerId: 'gm',
+      name: '🎙️ พิธีกร AI',
+      avatar: '🎙️',
+      isBot: true,
+      text: 'จบรอบใบ้ที่ 1 แล้ว! มาต่อรอบใบ้ที่ 2 กันเลย ก่อนไปโหวตจับสายลับ!',
+    });
+    broadcastRoom(room);
+    startSpeakingTurn(room);
   } else {
     enterVotingPhase(room);
   }
