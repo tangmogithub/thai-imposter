@@ -422,6 +422,74 @@ async function generateGmCommentary({ eventType, context }) {
   return '🎙️ เกมเริ่มเดือดแล้ว ใบ้กันให้เนียนๆ นะทุกคน!';
 }
 
+// ==========================================
+// 6. Interactive AI Bot Chat Banter
+// ==========================================
+async function generateBotChatReply({ bot, senderName, userMessage, word, isMrWhite, isImposter, recentChat }) {
+  const historyText = (recentChat || [])
+    .slice(-6)
+    .map((m) => `- ${m.name}: ${m.text}`)
+    .join('\n');
+
+  const systemPrompt = `คุณคือผู้เล่นบอทในเกมปาร์ตี้ภาษาไทย "ใครเนียน?"
+ชื่อ: ${bot.name}
+บุคลิก: ${bot.style}
+
+กติกาการคุยแชทโต้ตอบ:
+1. ตอบกลับข้อความของเพื่อนแบบขี้เล่น สนุกสนาน เป็นธรรมชาติ สั้นๆ 1 ประโยค (ไม่เกิน 16 คำ)
+2. ห้ามหลุดพูดคำลับของตัวเองตรงๆ เด็ดขาด และห้ามเฉลยบทบาทตัวเอง (ถ้าเป็น Imposter/Mr.White ต้องแกล้งเนียนแก้ตัว!)
+3. ตอบเฉพาะข้อความที่จะส่งแชท ไม่ต้องมีชื่อนำหน้าหรือเครื่องหมายคำพูด`;
+
+  const roleInfo = isMrWhite
+    ? 'คุณคือ Mr. White (ไม่มีคำลับ) ต้องแกล้งเนียน'
+    : isImposter
+    ? `คำลับของคุณคือ "${word}" (คุณคือ Imposter ต้องเนียนแก้ตัว)`
+    : `คำลับของคุณคือ "${word}" (คุณคือชาวบ้าน)`;
+
+  const userPrompt = `${roleInfo}
+แชทล่าสุด:
+${historyText}
+
+${senderName} เพิ่งพิมพ์ว่า: "${userMessage}"
+ตอบโต้สั้นๆ แบบสนุกๆ 1 ประโยค:`;
+
+  const llmReply = await callLLM(
+    [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+    { temperature: 0.95, maxTokens: 70, timeoutMs: 10000 }
+  );
+
+  if (llmReply) {
+    let text = llmReply.replace(/^["'«「『]+|["'»」』]+$/g, '').trim();
+    if (word && text.toLowerCase().includes(word.toLowerCase())) {
+      const re = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      text = text.replace(re, 'คำนั้น').trim();
+    }
+    if (text) return text.slice(0, 100);
+  }
+
+  // Witty Thai banter fallback when LLM is unavailable
+  const msg = String(userMessage || '');
+  if (msg.includes('กำกวม') || msg.includes('งง') || msg.includes('อะไร') || msg.includes('พิรุธ') || msg.includes('สายลับ')) {
+    const defensive = [
+      `เฮ้ย ${senderName}! ใบ้ชัดกว่านี้สายลับก็รู้หมดสิ รอดูคนอื่นก่อน!`,
+      `อย่ารีบโยนความผิดสิ ${senderName} เค้าบริสุทธิ์นะ!`,
+      `อุ๊ย ใบ้มีชั้นเชิงเฉยๆ จ้า ${senderName} นั่นแหละน่าสงสัยกว่าอีก!`,
+      `ใจเย็นๆ นะ ${senderName} เดี๋ยวรอบหน้าใบ้ให้คมกว่านี้เลย!`,
+    ];
+    return defensive[Math.floor(Math.random() * defensive.length)];
+  }
+  const playful = [
+    `จริงด้วย ${senderName}! รอบนี้มีคนเนียนอยู่แถวนี้แน่ๆ`,
+    `ฮ่าๆ ${senderName} พูดงี้เริ่มระแวงแล้วนะเนี่ย!`,
+    `เชื่อใจกันหน่อยสิ ${senderName} เราพวกเดียวกันนะ!`,
+    `จับตาดูให้ดีนะ ${senderName} คนเงียบๆ นี่แหละตัวดี!`,
+  ];
+  return playful[Math.floor(Math.random() * playful.length)];
+}
+
 module.exports = {
   BOT_PERSONAS,
   isAiConfigured,
@@ -431,4 +499,5 @@ module.exports = {
   generateMrWhiteGuess,
   generateThemeWordPairs,
   generateGmCommentary,
+  generateBotChatReply,
 };

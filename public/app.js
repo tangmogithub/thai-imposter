@@ -1518,6 +1518,8 @@ socket.on('chat_event', (msg) => {
     speakThai(`${msg.name} ใบ้ว่า ${msg.text}`, msg.playerId);
   } else if (msg.type === 'vote' && msg.isBot) {
     speakThai(`${msg.name} บอกว่า ${msg.text}`, msg.playerId);
+  } else if (msg.type === 'chat' && msg.isBot) {
+    speakThai(msg.text, msg.playerId);
   }
 });
 

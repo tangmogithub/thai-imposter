@@ -14,6 +14,7 @@ const {
   generateMrWhiteGuess,
   generateThemeWordPairs,
   generateGmCommentary,
+  generateBotChatReply,
 } = require('./services/ai');
 
 const app = express();
@@ -527,6 +528,7 @@ function startSpeakingTurn(room) {
   const seconds = Number(room.settings.turnSeconds) || 0;
   if (seconds > 0) {
     room.turnEndsAt = Date.now() + seconds * 1000;
+    broadcastRoom(room);
     room.turnTimer = setTimeout(() => {
       advanceSpeaker(room);
     }, seconds * 1000);
@@ -1287,7 +1289,7 @@ io.on('connection', (socket) => {
     cb({ error: 'ไม่ได้อยู่ในช่วงพูดใบ้ครับ' });
   });
 
-  // Free live discussion chat (for remote players!)
+  // Free live discussion chat (for remote players + interactive AI bot banter!)
   socket.on('send_chat', ({ text }, cb = () => {}) => {
     const found = findPlayerRoom(socket.id);
     if (!found) return cb({ error: 'ไม่พบห้อง' });
@@ -1305,6 +1307,43 @@ io.on('connection', (socket) => {
     });
     cb({ ok: true });
     broadcastRoom(room);
+
+    // Let an AI bot playfully reply to the human's chat message (with a 4s cooldown to avoid spam)
+    const aliveBots = room.players.filter((p) => p.isBot && !p.eliminated);
+    const now = Date.now();
+    if (aliveBots.length > 0 && now - (room.lastBotChatReplyAt || 0) > 4000) {
+      room.lastBotChatReplyAt = now;
+      // Prefer a bot whose name was mentioned in the chat message
+      const mentioned = aliveBots.find((b) => {
+        const shortName = b.name.replace(/\s*AI$/i, '').trim();
+        return cleanText.includes(shortName) || cleanText.includes(b.name);
+      });
+      const responder = mentioned || aliveBots[Math.floor(Math.random() * aliveBots.length)];
+      const roomCode = room.code;
+
+      setTimeout(async () => {
+        if (!rooms.has(roomCode)) return;
+        const reply = await generateBotChatReply({
+          bot: responder,
+          senderName: player.name,
+          userMessage: cleanText,
+          word: responder.word,
+          isMrWhite: responder.role === 'mrwhite',
+          isImposter: responder.role === 'imposter',
+          recentChat: room.chat,
+        });
+        if (!rooms.has(roomCode) || !reply) return;
+        pushChat(room, {
+          type: 'chat',
+          playerId: responder.id,
+          name: responder.name,
+          avatar: responder.avatar,
+          isBot: true,
+          text: reply,
+        });
+        broadcastRoom(room);
+      }, 1400);
+    }
   });
 
   socket.on('reroll_starter', (_data, cb = () => {}) => {
