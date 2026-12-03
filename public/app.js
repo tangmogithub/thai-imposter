@@ -45,6 +45,7 @@ const state = {
   packs: [],
   room: null,
   lastPhase: null,
+  lastSpeakerId: null,
   timerInterval: null,
   replyTo: null, // { id, playerId, name, text }
 };
@@ -98,6 +99,15 @@ function playSound(kind) {
   }
   if (kind === 'vote') playTone(380, 0.1, 'sine', 0.08);
   if (kind === 'chat') playTone(620, 0.06, 'sine', 0.04);
+  if (kind === 'myturn') {
+    playTone(587.33, 0.1, 'triangle', 0.12);
+    setTimeout(() => playTone(880, 0.18, 'triangle', 0.13), 110);
+    navigator.vibrate?.([80, 50, 80]);
+  }
+  if (kind === 'sent') {
+    playTone(523.25, 0.08, 'triangle', 0.1);
+    setTimeout(() => playTone(783.99, 0.14, 'triangle', 0.11), 80);
+  }
 }
 
 // Party Game BGM synthesizer (audible melody + bassline, unlocked synchronously on tap)
@@ -722,10 +732,11 @@ function initLobbyEvents() {
       ((r.phase === 'full_speaking' && r.currentSpeakerId === r.me?.id) || r.phase === 'simple_play');
 
     if (isMyClueTurn && !state.replyTo) {
-      playSound('pop');
       socket.emit('submit_clue', { text }, (res) => {
         if (res.error) return showToast(res.error);
+        playSound('sent');
         input.value = '';
+        showToast('✅ ส่งคำใบ้แล้ว! ส่งไม้ต่อให้คนถัดไป...');
       });
     } else {
       socket.emit('send_chat', { text, replyTo: state.replyTo }, (res) => {
@@ -1197,7 +1208,7 @@ function renderFullSpeaking(panel, room, isHost) {
         isBotTurn
           ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(speaker?.name || 'บอท')} กำลังคิดคำใบ้ภาษาไทย...</div>`
           : isMyTurn
-          ? `<div style="color:var(--primary); font-weight:700; font-size:0.95rem;">💡 ถึงตาคุณแล้ว! พิมพ์หรือกดไมค์ส่งคำใบ้ในช่องแชทด้านล่างเลย</div>`
+          ? `<div class="my-turn-badge">🎯 ถึงตาคุณแล้ว! พิมพ์คำใบ้ด้านล่างเลย</div>`
           : `<div style="color:var(--ink-muted); font-size:0.86rem;">ตั้งใจฟัง/อ่านคำใบ้เพื่อนให้ดี จับพิรุธให้ได้!</div>`
       }
 
@@ -1524,8 +1535,10 @@ function renderGameOver(panel, room, isHost) {
 // ==========================================
 socket.on('room_state', (room) => {
   const prevPhase = state.lastPhase;
+  const prevSpeakerId = state.lastSpeakerId;
   state.room = room;
   state.lastPhase = room.phase;
+  state.lastSpeakerId = room.currentSpeakerId;
 
   // Remember played word pair on this device so future rooms avoid repeating it
   if (room.packInfo?.pairKey) {
@@ -1535,12 +1548,30 @@ socket.on('room_state', (room) => {
   if (prevPhase !== room.phase) {
     if (room.phase === 'simple_play' || room.phase === 'full_speaking') playSound('deal');
     if (room.phase === 'simple_reveal' || room.phase === 'full_gameover') playSound('reveal');
+    if (room.phase === 'full_voting') {
+      playSound('myturn');
+      showToast('🗳️ ถึงเวลาโหวตจับสายลับแล้ว!');
+    }
   }
 
   if (room.phase === 'lobby') {
     renderLobby(room);
   } else {
     renderGame(room);
+  }
+
+  // Special attention cue when it becomes YOUR turn to give a clue!
+  const isNowMyTurn =
+    room.phase === 'full_speaking' &&
+    room.currentSpeakerId === room.me?.id &&
+    (prevSpeakerId !== room.currentSpeakerId || prevPhase !== room.phase);
+  if (isNowMyTurn) {
+    playSound('myturn');
+    showToast('🎯 ถึงตาคุณแล้ว! พิมพ์หรือกดไมค์ส่งคำใบ้ด้านล่างเลย');
+    setTimeout(() => {
+      $('#chat-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('#input-chat')?.focus();
+    }, 220);
   }
 });
 

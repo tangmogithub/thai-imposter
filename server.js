@@ -424,8 +424,9 @@ async function runBotsVoting(room, roundSnapshot, subRoundSnapshot) {
   const aliveBots = room.players.filter((p) => p.isBot && !p.eliminated);
   const alivePlayers = room.players.filter((p) => !p.eliminated);
 
+  // Bots vote quickly (~0.8-1.4s) since their comments are hidden until everyone finishes voting
   for (const bot of aliveBots) {
-    await new Promise((r) => setTimeout(r, 3200 + Math.floor(Math.random() * 1000)));
+    await new Promise((r) => setTimeout(r, 800 + Math.floor(Math.random() * 600)));
     if (
       !rooms.has(room.code) ||
       room.phase !== 'full_voting' ||
