@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=13" />
+  <link rel="stylesheet" href="/styles.css?v=14" />
 </head>
 <body>
   <div class="bg-blobs" aria-hidden="true">
@@ -29,7 +29,14 @@
       <header class="hero">
         <div class="hero-badge">🇹🇭 Thai Party Word Game</div>
         <h1 class="hero-title">ใครเนียน<span>?</span></h1>
-        <p class="hero-sub">เกมจับสายลับคำลับบริบทไทย — แจกคำผ่านมือถือทุกคน ไม่ต้องมีคนอดเล่น!</p>
+        <p class="hero-sub">เกมจับสายลับคำลับบริบทไทย — เล่นคนเดียวกับบอท AI หรือชวนเพื่อนเล่นออนไลน์ก็ได้!</p>
+        <div id="live-stats-bar" class="live-stats-bar">
+          <span>🟢 ออนไลน์ <strong id="stat-online">0</strong> คน</span>
+          <span>·</span>
+          <span>🎮 เล่นแล้ว <strong id="stat-rounds">0</strong> รอบ</span>
+          <span>·</span>
+          <span>🏆 แต้มคุณ <strong id="stat-my-score">0</strong></span>
+        </div>
       </header>
 
       <div class="card main-card">
@@ -80,12 +87,16 @@
       </div>
 
       <details class="card howto-card">
-        <summary>📖 วิธีเล่นแบบเข้าใจใน 10 วิ</summary>
+        <summary>📖 กติกา & วิธีคิดคะแนน (อัปเดตล่าสุด)</summary>
         <ol class="howto-list">
-          <li><strong>ชาวบ้าน</strong> ทุกคนจะได้คำลับเหมือนกัน (เช่น <em>ขนมจีน</em>)</li>
-          <li><strong>Imposter (สายลับ)</strong> จะได้คำที่คล้ายกัน (เช่น <em>น้ำเงี้ยว</em>) โดยไม่รู้ตัวว่าเป็นสายลับ!</li>
-          <li><strong>Mr. White</strong> (ถ้าเปิดใช้) จะไม่ได้คำอะไรเลย ต้องฟังเพื่อนแล้วเนียนเอาเอง</li>
-          <li>วนกันพูดใบ้ทีละคน ห้ามพูดคำตรงๆ แล้วช่วยกันจับผิดว่า <strong>ใครเนียน?!</strong></li>
+          <li><strong>บทบาท:</strong> 🏡 <strong>ชาวบ้าน</strong> ได้คำเดียวกัน (เช่น <em>ขนมจีน</em>), 😈 <strong>Imposter</strong> ได้คำคล้าย (เช่น <em>น้ำเงี้ยว</em>) โดยไม่รู้ตัว, 🕵️ <strong>Mr. White</strong> ไม่มีคำลับเลย ต้องเนียนเดาเอาเอง</li>
+          <li><strong>เล่นได้ทุกจำนวนคน:</strong> เล่นกับคนจริงล้วน (0 บอท), เล่นคนเดียว หรือ 2 คนเติม <strong>🤖 บอท AI (0–5 ตัว)</strong> ได้ตามใจ</li>
+          <li><strong>ใบ้คำ & แชทจับผิด:</strong> กดค้างที่การ์ดเพื่อแอบดูคำลับ เมื่อถึงตาคุณช่องแชทจะเปลี่ยนเป็นปุ่ม <strong>💡 ส่งคำใบ้</strong> (พิมพ์หรือกดไมค์ 🎤 พูดไทยได้) และกด <strong>↩️ Reply</strong> เถียงกับเพื่อนหรือบอทได้ตลอด</li>
+          <li><strong>การโหวต & คิดคะแนนจริง:</strong> โหวตใครก็ได้ (รวมถึงโหวตตัวเองถ้ารู้ตัวว่าเป็นสายลับ!)
+            <br />• <strong>โหวตถูกตัวสายลับ:</strong> ไวสุดอันดับ 1 ได้ <strong>+3 แต้ม</strong> · อันดับ 2 ได้ <strong>+2 แต้ม</strong> · อันดับ 3+ ได้ <strong>+1 แต้ม</strong>
+            <br />• <strong>โหวตพลาด:</strong> ได้ <strong>0 แต้ม</strong> (แม้ทีมจะชนะก็ตาม!)
+            <br />• <strong>สายลับอยู่รอดจนชนะ:</strong> ได้ <strong>+3 แต้ม</strong> · <strong>Mr. White เดาคำถูก:</strong> พลิกชนะรับ <strong>+4 แต้ม</strong>
+          </li>
         </ol>
       </details>
 
@@ -354,6 +365,6 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=14"></script>
 </body>
 </html>

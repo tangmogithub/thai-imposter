@@ -551,6 +551,37 @@ async function loadPacks() {
   }
 }
 
+function getMyStats() {
+  try {
+    const s = JSON.parse(localStorage.getItem('ti_my_stats') || '{}');
+    return { games: Number(s.games) || 0, score: Number(s.score) || 0 };
+  } catch (_) {
+    return { games: 0, score: 0 };
+  }
+}
+
+function recordMyRoundScore(ptsEarned) {
+  const cur = getMyStats();
+  cur.games += 1;
+  cur.score += Math.max(0, Number(ptsEarned) || 0);
+  try {
+    localStorage.setItem('ti_my_stats', JSON.stringify(cur));
+  } catch (_) {}
+  const el = $('#stat-my-score');
+  if (el) el.textContent = cur.score;
+}
+
+async function loadLiveStats() {
+  const my = getMyStats();
+  if ($('#stat-my-score')) $('#stat-my-score').textContent = my.score;
+  try {
+    const res = await fetch('/api/stats');
+    const st = await res.json();
+    if ($('#stat-online')) $('#stat-online').textContent = st.onlinePlayers ?? 0;
+    if ($('#stat-rounds')) $('#stat-rounds').textContent = st.totalRoundsPlayed ?? 0;
+  } catch (_) {}
+}
+
 // ==========================================
 // Lobby & Audio Events
 // ==========================================
@@ -1617,6 +1648,8 @@ socket.on('room_state', (room) => {
     if (room.phase === 'simple_reveal') playSound('reveal');
     if (room.phase === 'full_gameover') {
       playSound(room.winner?.team === 'civilian' ? 'win_civ' : 'win_imp');
+      const myPts = room.winner?.pointsAwarded?.[room.me?.id] || 0;
+      recordMyRoundScore(myPts);
     }
     if (room.phase === 'full_vote_result') {
       playSound(room.lastEliminated?.wasTie ? 'tie' : 'eliminated');
@@ -1758,7 +1791,7 @@ function initPWA() {
 (async function boot() {
   updateAudioIcons();
   initPWA();
-  await loadPacks();
+  await Promise.all([loadPacks(), loadLiveStats()]);
   initHome();
   initLobbyEvents();
   initSecretCard();

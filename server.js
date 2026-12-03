@@ -53,18 +53,40 @@ app.use(
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
 
 // ==========================================
-// REST API Endpoints
+// REST API Endpoints & Live Game Stats
 // ==========================================
 const rooms = new Map();
+const globalStats = {
+  totalRoomsCreated: 0,
+  totalRoundsPlayed: 0,
+  totalPlayersJoined: 0,
+  startedAt: Date.now(),
+};
+
+function getLiveStats() {
+  let onlineHumans = 0;
+  for (const room of rooms.values()) {
+    onlineHumans += room.players.filter((p) => !p.isBot && p.connected).length;
+  }
+  return {
+    onlinePlayers: onlineHumans,
+    activeRooms: rooms.size,
+    totalRoomsCreated: globalStats.totalRoomsCreated,
+    totalRoundsPlayed: globalStats.totalRoundsPlayed,
+    totalPlayersJoined: globalStats.totalPlayersJoined,
+  };
+}
 
 app.get('/api/packs', (_req, res) => res.json(getPackSummaries()));
+
+app.get('/api/stats', (_req, res) => res.json(getLiveStats()));
 
 app.get('/api/status', (_req, res) => {
   res.json({
     ok: true,
     aiConfigured: isAiConfigured(),
     aiStatus: getAiStatus(),
-    activeRooms: rooms.size,
+    ...getLiveStats(),
   });
 });
 
@@ -482,6 +504,7 @@ function startNewRound(room) {
   }
 
   room.roundNumber += 1;
+  globalStats.totalRoundsPlayed += 1;
   room.subRound = 1;
   room.votes = {};
   room.voteElapsedMs = {};
@@ -563,6 +586,8 @@ io.on('connection', (socket) => {
     };
     const room = createRoomObject(rooms, player);
     rooms.set(room.code, room);
+    globalStats.totalRoomsCreated += 1;
+    globalStats.totalPlayersJoined += 1;
     mergeDeviceSeenKeys(room, seenPairKeys);
     socket.join(room.code);
     cb({ ok: true, code: room.code });
@@ -605,6 +630,7 @@ io.on('connection', (socket) => {
       word: null,
       eliminated: false,
     });
+    globalStats.totalPlayersJoined += 1;
     socket.join(room.code);
     cb({ ok: true, code: room.code });
     broadcastRoom(room);

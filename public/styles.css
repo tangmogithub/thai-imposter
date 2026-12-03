@@ -139,6 +139,27 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   line-height: 1.5;
 }
 
+.live-stats-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  box-shadow: 0 3px 10px rgba(30, 27, 75, 0.05);
+}
+
+.live-stats-bar strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* Cards */
 .card {
   background: var(--surface);
