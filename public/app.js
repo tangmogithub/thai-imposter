@@ -1268,7 +1268,7 @@ function renderFullVoting(panel, room, isHost) {
                 type="button"
                 class="vote-card ${selected ? 'selected' : ''}"
                 data-vote="${escapeHtml(p.id)}"
-                ${isMe || amEliminated ? 'disabled' : ''}
+                ${amEliminated ? 'disabled' : ''}
               >
                 <div class="vote-avatar">${escapeHtml(p.avatar)}</div>
                 <div class="vote-name">${escapeHtml(p.name)}${isMe ? ' (คุณ)' : ''}</div>

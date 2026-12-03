@@ -1323,7 +1323,6 @@ io.on('connection', (socket) => {
     const { room, player } = found;
     if (room.phase !== 'full_voting') return cb({ error: 'ยังไม่ถึงช่วงโหวต' });
     if (player.eliminated) return cb({ error: 'คุณถูกคัดออกไปแล้ว ไม่สามารถโหวตได้' });
-    if (targetId === player.id) return cb({ error: 'โหวตตัวเองไม่ได้นะ!' });
 
     const target = room.players.find((p) => p.id === targetId && !p.eliminated);
     if (!target) return cb({ error: 'ไม่พบผู้เล่นที่เลือก' });
