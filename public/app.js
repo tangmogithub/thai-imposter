@@ -248,6 +248,16 @@ const BOT_PITCH_MAP = {
   gm: { pitch: 1.08, rate: 1.08 },
 };
 
+function getVoiceProfile(speakerKey) {
+  if (BOT_PITCH_MAP[speakerKey]) return BOT_PITCH_MAP[speakerKey];
+  // Deterministic distinct pitch/rate for all 20+ AI characters
+  let hash = 0;
+  const s = String(speakerKey || '');
+  for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) % 1000;
+  const pitch = 0.78 + (hash % 55) / 100; // 0.78 .. 1.32
+  const rate = 0.96 + (hash % 15) / 100; // 0.96 .. 1.10
+  return { pitch, rate };
+}
 const ttsQueue = [];
 let ttsSpeaking = false;
 
@@ -270,7 +280,7 @@ function processTtsQueue() {
     }
     const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = 'th-TH';
-    const profile = BOT_PITCH_MAP[next.speakerKey] || { pitch: 1.0, rate: 1.04 };
+    const profile = getVoiceProfile(next.speakerKey);
     utter.pitch = profile.pitch;
     utter.rate = profile.rate;
 

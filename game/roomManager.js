@@ -89,14 +89,19 @@ function pickSpeakingOrder(room, alivePlayers) {
   return ordered.map((p) => p.id);
 }
 
+const MAX_BOTS_PER_ROOM = 5;
+
 function addOneBotToRoom(room) {
   const botCount = room.players.filter((p) => p.isBot).length;
-  if (botCount >= BOT_PERSONAS.length) return { error: `เพิ่มบอทได้สูงสุด ${BOT_PERSONAS.length} ตัวครับ` };
+  if (botCount >= MAX_BOTS_PER_ROOM) return { error: `เพิ่มบอทได้สูงสุด ${MAX_BOTS_PER_ROOM} ตัวครับ` };
   if (room.players.length >= 16) return { error: 'ห้องเต็มแล้วครับ' };
 
   const usedIds = new Set(room.players.map((p) => p.id));
-  const persona = BOT_PERSONAS.find((b) => !usedIds.has(b.id));
-  if (!persona) return { error: 'ไม่มีบอทว่างแล้วครับ' };
+  const available = BOT_PERSONAS.filter((b) => !usedIds.has(b.id));
+  if (available.length === 0) return { error: 'ไม่มีบอทว่างแล้วครับ' };
+
+  // Randomly pick from the 20-character Thai AI roster!
+  const persona = available[Math.floor(Math.random() * available.length)];
 
   room.players.push({
     id: persona.id,

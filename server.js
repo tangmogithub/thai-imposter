@@ -643,7 +643,7 @@ io.on('connection', (socket) => {
     if (player.id !== room.hostId) return cb({ error: 'เฉพาะหัวหน้าห้องเท่านั้น' });
     if (room.phase !== 'lobby') return cb({ error: 'ปรับจำนวนบอทได้เฉพาะในห้องรอเล่นครับ' });
 
-    const target = Math.max(0, Math.min(BOT_PERSONAS.length, Math.floor(Number(count) || 0)));
+    const target = Math.max(0, Math.min(5, Math.floor(Number(count) || 0)));
     const currentBots = room.players.filter((p) => p.isBot);
     if (target < currentBots.length) {
       let toRemove = currentBots.length - target;
