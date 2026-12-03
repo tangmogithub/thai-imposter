@@ -703,19 +703,33 @@ function initLobbyEvents() {
     });
   });
 
-  // Online Discussion Chat
-  const sendChatNow = () => {
+  // Unified Online Chat & Clue Input (switches mode automatically when it's your turn to give a clue!)
+  const sendChatOrClue = () => {
     const input = $('#input-chat');
     const text = input.value.trim();
     if (!text) return;
-    socket.emit('send_chat', { text }, (res) => {
-      if (res.error) return showToast(res.error);
-      input.value = '';
-    });
+    const r = state.room;
+    const isMyClueTurn =
+      r &&
+      !r.me?.eliminated &&
+      ((r.phase === 'full_speaking' && r.currentSpeakerId === r.me?.id) || r.phase === 'simple_play');
+
+    if (isMyClueTurn) {
+      playSound('pop');
+      socket.emit('submit_clue', { text }, (res) => {
+        if (res.error) return showToast(res.error);
+        input.value = '';
+      });
+    } else {
+      socket.emit('send_chat', { text }, (res) => {
+        if (res.error) return showToast(res.error);
+        input.value = '';
+      });
+    }
   };
-  $('#btn-send-chat')?.addEventListener('click', sendChatNow);
+  $('#btn-send-chat')?.addEventListener('click', sendChatOrClue);
   $('#input-chat')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') sendChatNow();
+    if (e.key === 'Enter') sendChatOrClue();
   });
   $('#btn-chat-mic')?.addEventListener('click', () => {
     startVoiceInput($('#input-chat'), $('#btn-chat-mic'));
@@ -966,28 +980,37 @@ function renderGame(room) {
   }
 
   renderChatFeed(room);
+  updateUnifiedChatBar(room);
 }
 
-function wireClueInputBox() {
-  const input = $('#input-clue');
-  const mic = $('#btn-clue-mic');
-  const btn = $('#btn-submit-clue');
-  if (!input || !btn) return;
+function updateUnifiedChatBar(room) {
+  const card = $('#chat-card');
+  const input = $('#input-chat');
+  const btn = $('#btn-send-chat');
+  if (!card || !input || !btn) return;
 
-  const sendClue = () => {
-    const text = input.value.trim();
-    if (!text) return showToast('พิมพ์หรือกดไมค์พูดใบ้ก่อนส่งครับ');
-    playSound('pop');
-    socket.emit('submit_clue', { text }, (res) => {
-      if (res.error) return showToast(res.error);
-      input.value = '';
-    });
-  };
-  btn.addEventListener('click', sendClue);
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') sendClue();
-  });
-  mic?.addEventListener('click', () => startVoiceInput(input, mic));
+  const isMyFullClueTurn =
+    room.phase === 'full_speaking' && room.currentSpeakerId === room.me?.id && !room.me?.eliminated;
+  const isSimpleClue = room.phase === 'simple_play' && !room.me?.eliminated;
+
+  card.classList.toggle('is-clue-turn', isMyFullClueTurn);
+
+  if (isMyFullClueTurn) {
+    input.placeholder = '💡 ถึงตาคุณ! พิมพ์หรือกดไมค์พูดคำใบ้สั้นๆ...';
+    btn.textContent = '💡 ส่งคำใบ้';
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-primary');
+  } else if (isSimpleClue) {
+    input.placeholder = '💡 พิมพ์หรือกดไมค์ส่งคำใบ้ในช่องนี้...';
+    btn.textContent = '💡 ส่งคำใบ้';
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-primary');
+  } else {
+    input.placeholder = '💬 พิมพ์แชทคุยปั่นหรือจับผิด...';
+    btn.textContent = 'ส่งแชท';
+    btn.classList.remove('btn-primary');
+    btn.classList.add('btn-secondary');
+  }
 }
 
 function renderSimplePlay(panel, room, isHost) {
@@ -1002,20 +1025,13 @@ function renderSimplePlay(panel, room, isHost) {
         <span>${escapeHtml(starter?.name || '-')}</span>
       </div>
       <p style="margin:4px 0 10px; font-size:0.86rem; color:var(--ink-muted);">
-        คุยกันหน้างานได้เลย หรือถ้าอยู่คนละที่ พิมพ์/กดไมค์ส่งคำใบ้ด้านล่าง!
+        คุยกันหน้างานได้เลย หรือถ้าอยู่คนละที่ พิมพ์/กดไมค์ส่งคำใบ้ในช่องแชทด้านล่าง!
       </p>
       ${
         thinkingBot
           ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(thinkingBot.name)} กำลังคิดคำใบ้...</div>`
           : ''
       }
-      <div class="clue-input-box">
-        <div class="clue-input-row">
-          <button id="btn-clue-mic" type="button" class="btn-mic" title="กดพูดใบ้ภาษาไทย">🎤</button>
-          <input id="input-clue" type="text" class="input-sm" placeholder="พิมพ์หรือพูดคำใบ้ของคุณ..." maxlength="120" autocomplete="off" />
-          <button id="btn-submit-clue" type="button" class="btn btn-sm btn-primary">ส่งใบ้</button>
-        </div>
-      </div>
       ${
         isHost
           ? `<button id="btn-reroll-starter" class="btn btn-sm btn-ghost" style="margin-top:10px;">🎲 สุ่มคนเริ่มใหม่</button>`
@@ -1054,7 +1070,6 @@ function renderSimplePlay(panel, room, isHost) {
     </div>
   `;
 
-  wireClueInputBox();
   $('#btn-reroll-starter')?.addEventListener('click', () => {
     playSound('pop');
     socket.emit('reroll_starter');
@@ -1147,22 +1162,8 @@ function renderFullSpeaking(panel, room, isHost) {
         isBotTurn
           ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(speaker?.name || 'บอท')} กำลังคิดคำใบ้ภาษาไทย...</div>`
           : isMyTurn
-          ? `<div style="color:var(--primary); font-weight:700; font-size:0.95rem;">ถึงตาคุณแล้ว! พิมพ์หรือกดไมค์พูดใบ้ได้เลย</div>`
+          ? `<div style="color:var(--primary); font-weight:700; font-size:0.95rem;">💡 ถึงตาคุณแล้ว! พิมพ์หรือกดไมค์ส่งคำใบ้ในช่องแชทด้านล่างเลย</div>`
           : `<div style="color:var(--ink-muted); font-size:0.86rem;">ตั้งใจฟัง/อ่านคำใบ้เพื่อนให้ดี จับพิรุธให้ได้!</div>`
-      }
-
-      ${
-        isMyTurn
-          ? `
-        <div class="clue-input-box">
-          <div class="clue-input-row">
-            <button id="btn-clue-mic" type="button" class="btn-mic" title="กดพูดใบ้ภาษาไทย (STT)">🎤</button>
-            <input id="input-clue" type="text" class="input-sm" placeholder="พิมพ์หรือพูดคำใบ้สั้นๆ..." maxlength="120" autocomplete="off" />
-            <button id="btn-submit-clue" type="button" class="btn btn-sm btn-primary">ส่งใบ้</button>
-          </div>
-        </div>
-      `
-          : ''
       }
 
       ${
@@ -1211,8 +1212,6 @@ function renderFullSpeaking(panel, room, isHost) {
       </div>
     </div>
   `;
-
-  if (isMyTurn) wireClueInputBox();
 
   $('#btn-next-speaker')?.addEventListener('click', () => {
     playSound('pop');
