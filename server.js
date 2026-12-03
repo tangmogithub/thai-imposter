@@ -8,6 +8,7 @@ const { WORD_PACKS, getPackSummaries } = require('./data/words');
 const {
   BOT_PERSONAS,
   isAiConfigured,
+  getAiStatus,
   generateBotClue,
   generateBotVote,
   generateMrWhiteGuess,
@@ -37,6 +38,7 @@ app.get('/api/status', (_req, res) => {
   res.json({
     ok: true,
     aiConfigured: isAiConfigured(),
+    aiStatus: getAiStatus(),
     activeRooms: rooms.size,
   });
 });
@@ -273,6 +275,7 @@ async function runBotSpeakingTurn(room, bot, roundSnapshot, subRoundSnapshot, id
     bot,
     word: bot.word,
     isMrWhite: bot.role === 'mrwhite',
+    isImposter: bot.role === 'imposter',
     packName: room.currentPair?.packName || 'ทั่วไป',
     cluesSoFar: room.clues,
   });
@@ -765,6 +768,7 @@ function buildStateForPlayer(room, viewerId) {
     roundNumber: room.roundNumber,
     subRound: room.subRound,
     aiConfigured: isAiConfigured(),
+    aiStatus: getAiStatus(),
     settings: room.settings,
     customPairCount: room.customPairs.length,
     customPairs: room.customPairs.map((cp) => ({

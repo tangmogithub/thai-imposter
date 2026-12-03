@@ -667,7 +667,12 @@ function renderLobby(room) {
   $('#lobby-room-code').textContent = room.code;
   $('#lobby-player-count').textContent = room.players.length;
   $('#host-only-badge').textContent = isHost ? 'คุณคือหัวหน้าห้อง 👑' : 'หัวหน้าห้องตั้งค่า';
-  $('#ai-status-pill').textContent = room.aiConfigured ? '🤖 9router LLM พร้อม' : '🤖 โหมดบอทในตัว';
+  const aiSt = room.aiStatus || {};
+  $('#ai-status-pill').textContent = !room.aiConfigured
+    ? '🤖 โหมดบอทในตัว'
+    : aiSt.healthy === false
+    ? `⚠️ 9router (${aiSt.lastError || 'err'}) · บอทสำรอง`
+    : '🤖 9router LLM พร้อม';
 
   $('#lobby-players').innerHTML = room.players
     .map((p) => {
