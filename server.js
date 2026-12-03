@@ -256,8 +256,8 @@ async function runBotSpeakingTurn(room, bot, roundSnapshot, subRoundSnapshot, id
   room.botThinkingId = bot.id;
   broadcastRoom(room);
 
-  // Realistic short thinking delay
-  await new Promise((r) => setTimeout(r, 1200));
+  // Natural delay before bot starts speaking (longer if previous speaker was also a bot / GM just spoke)
+  await new Promise((r) => setTimeout(r, 2200));
 
   // Verify room/turn hasn't changed while waiting
   if (
@@ -311,6 +311,21 @@ async function runBotSpeakingTurn(room, bot, roundSnapshot, subRoundSnapshot, id
     isBot: true,
     text: clueText,
   });
+  broadcastRoom(room);
+
+  // Give TTS voice enough time to finish reading this bot's clue before moving to the next turn
+  const readDelayMs = Math.min(5000, Math.max(2800, clueText.length * 80));
+  await new Promise((r) => setTimeout(r, readDelayMs));
+
+  if (
+    !rooms.has(room.code) ||
+    room.phase !== 'full_speaking' ||
+    room.roundNumber !== roundSnapshot ||
+    room.subRound !== subRoundSnapshot ||
+    room.currentSpeakerIndex !== idxSnapshot
+  ) {
+    return;
+  }
 
   advanceSpeaker(room);
 }
@@ -320,7 +335,7 @@ async function runSimpleModeBotClues(room, roundSnapshot) {
   if (bots.length === 0) return;
 
   for (const bot of bots) {
-    await new Promise((r) => setTimeout(r, 1300));
+    await new Promise((r) => setTimeout(r, 3800));
     if (!rooms.has(room.code) || room.phase !== 'simple_play' || room.roundNumber !== roundSnapshot) {
       return;
     }
@@ -331,6 +346,7 @@ async function runSimpleModeBotClues(room, roundSnapshot) {
       bot,
       word: bot.word,
       isMrWhite: bot.role === 'mrwhite',
+      isImposter: bot.role === 'imposter',
       packName: room.currentPair?.packName || 'ทั่วไป',
       cluesSoFar: room.clues,
     });
@@ -366,7 +382,7 @@ async function runBotsVoting(room, roundSnapshot, subRoundSnapshot) {
   const alivePlayers = room.players.filter((p) => !p.eliminated);
 
   for (const bot of aliveBots) {
-    await new Promise((r) => setTimeout(r, 1000 + Math.floor(Math.random() * 900)));
+    await new Promise((r) => setTimeout(r, 3200 + Math.floor(Math.random() * 1000)));
     if (
       !rooms.has(room.code) ||
       room.phase !== 'full_voting' ||
@@ -417,7 +433,7 @@ async function runBotsVoting(room, roundSnapshot, subRoundSnapshot) {
 }
 
 async function runBotMrWhiteGuess(room, bot, roundSnapshot) {
-  await new Promise((r) => setTimeout(r, 1600));
+  await new Promise((r) => setTimeout(r, 3800));
   if (
     !rooms.has(room.code) ||
     room.phase !== 'full_mrwhite_guess' ||

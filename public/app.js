@@ -167,14 +167,29 @@ const BOT_PITCH_MAP = {
   gm: { pitch: 1.08, rate: 1.08 },
 };
 
-function speakThai(text, speakerKey = 'default', force = false) {
-  if (!force && !state.ttsEnabled) return;
-  if (!('speechSynthesis' in window) || !text) return;
+const ttsQueue = [];
+let ttsSpeaking = false;
+
+function processTtsQueue() {
+  if (ttsSpeaking || ttsQueue.length === 0) return;
+  if (!('speechSynthesis' in window)) {
+    ttsQueue.length = 0;
+    return;
+  }
+
+  const next = ttsQueue.shift();
+  if (!next) return;
+
   try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}]/gu, ''));
+    ttsSpeaking = true;
+    const cleanText = String(next.text).replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim();
+    if (!cleanText) {
+      ttsSpeaking = false;
+      return processTtsQueue();
+    }
+    const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = 'th-TH';
-    const profile = BOT_PITCH_MAP[speakerKey] || { pitch: 1.0, rate: 1.04 };
+    const profile = BOT_PITCH_MAP[next.speakerKey] || { pitch: 1.0, rate: 1.04 };
     utter.pitch = profile.pitch;
     utter.rate = profile.rate;
 
@@ -182,8 +197,42 @@ function speakThai(text, speakerKey = 'default', force = false) {
     const thaiVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('th'));
     if (thaiVoice) utter.voice = thaiVoice;
 
+    // Safety timeout in case mobile speechSynthesis misses onend
+    const safetyTimer = setTimeout(() => {
+      ttsSpeaking = false;
+      processTtsQueue();
+    }, 9000);
+
+    utter.onend = () => {
+      clearTimeout(safetyTimer);
+      ttsSpeaking = false;
+      setTimeout(processTtsQueue, 250);
+    };
+    utter.onerror = () => {
+      clearTimeout(safetyTimer);
+      ttsSpeaking = false;
+      processTtsQueue();
+    };
+
     window.speechSynthesis.speak(utter);
-  } catch (_) {}
+  } catch (_) {
+    ttsSpeaking = false;
+  }
+}
+
+function speakThai(text, speakerKey = 'default', forceImmediate = false) {
+  if (!forceImmediate && !state.ttsEnabled) return;
+  if (!('speechSynthesis' in window) || !text) return;
+
+  if (forceImmediate) {
+    ttsQueue.length = 0;
+    ttsSpeaking = false;
+    window.speechSynthesis.cancel();
+  }
+  // Cap queue length so old messages never pile up endlessly
+  if (ttsQueue.length >= 6) ttsQueue.shift();
+  ttsQueue.push({ text, speakerKey });
+  processTtsQueue();
 }
 
 let activeRecognition = null;
@@ -450,6 +499,8 @@ function initLobbyEvents() {
         showToast('🗣️ เปิดเสียงพากย์ภาษาไทยแล้ว!');
         speakThai('เปิดเสียงพากย์เรียบร้อยแล้วครับ', 'gm', true);
       } else {
+        ttsQueue.length = 0;
+        ttsSpeaking = false;
         window.speechSynthesis?.cancel();
         showToast('ปิดเสียงพากย์แล้ว');
       }
