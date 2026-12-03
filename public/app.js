@@ -80,7 +80,7 @@ function playSound(kind) {
   if (kind === 'chat') playTone(620, 0.06, 'sine', 0.04);
 }
 
-// Gentle procedural party BGM loop (marimba chill in lobby/speaking, suspense pulse in voting)
+// Party Game BGM synthesizer (audible melody + bassline, unlocked synchronously on tap)
 function stopBgm() {
   if (bgmTimer) {
     clearInterval(bgmTimer);
@@ -88,37 +88,71 @@ function stopBgm() {
   }
 }
 
-function startBgm() {
+function playBgmStep() {
+  if (!state.bgmEnabled) return stopBgm();
+  try {
+    const c = ensureAudioCtx();
+    if (!c || c.state !== 'running') return;
+    const now = c.currentTime;
+    const isTense = state.room?.phase === 'full_voting' || state.room?.phase === 'full_mrwhite_guess';
+
+    // Catchy upbeat party melody (C major pentatonic) vs suspenseful voting groove (D minor)
+    const chillMelody = [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33];
+    const chillBass = [261.63, 0, 196.0, 0, 220.0, 0, 196.0, 0];
+
+    const tenseMelody = [293.66, 0, 311.13, 293.66, 261.63, 0, 329.63, 293.66];
+    const tenseBass = [146.83, 146.83, 155.56, 146.83, 130.81, 130.81, 164.81, 146.83];
+
+    const step = bgmStep % 8;
+    bgmStep += 1;
+
+    const melFreq = isTense ? tenseMelody[step] : chillMelody[step];
+    const bassFreq = isTense ? tenseBass[step] : chillBass[step];
+
+    if (melFreq > 0) {
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = isTense ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(melFreq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(isTense ? 0.08 : 0.14, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    }
+
+    if (bassFreq > 0) {
+      const bOsc = c.createOscillator();
+      const bGain = c.createGain();
+      bOsc.type = 'sine';
+      bOsc.frequency.setValueAtTime(bassFreq, now);
+      bGain.gain.setValueAtTime(0.001, now);
+      bGain.gain.linearRampToValueAtTime(isTense ? 0.16 : 0.13, now + 0.02);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      bOsc.connect(bGain);
+      bGain.connect(c.destination);
+      bOsc.start(now);
+      bOsc.stop(now + 0.36);
+    }
+  } catch (_) {}
+}
+
+async function startBgm() {
   stopBgm();
   if (!state.bgmEnabled) return;
   const ctx = ensureAudioCtx();
   if (!ctx) return;
-
-  const chillNotes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
-  const tenseNotes = [146.83, 146.83, 155.56, 146.83, 130.81, 146.83, 164.81, 146.83];
-
-  bgmTimer = setInterval(() => {
-    if (!state.bgmEnabled) return stopBgm();
+  if (ctx.state === 'suspended') {
     try {
-      const c = ensureAudioCtx();
-      if (!c) return;
-      const isTense = state.room?.phase === 'full_voting' || state.room?.phase === 'full_mrwhite_guess';
-      const notes = isTense ? tenseNotes : chillNotes;
-      const freq = notes[bgmStep % notes.length];
-      bgmStep += 1;
-
-      const osc = c.createOscillator();
-      const gain = c.createGain();
-      osc.type = isTense ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(freq, c.currentTime);
-      gain.gain.setValueAtTime(isTense ? 0.032 : 0.025, c.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0008, c.currentTime + 0.34);
-      osc.connect(gain);
-      gain.connect(c.destination);
-      osc.start();
-      osc.stop(c.currentTime + 0.35);
+      await ctx.resume();
     } catch (_) {}
-  }, 420);
+  }
+  bgmStep = 0;
+  // Play first beat immediately inside the user gesture to unlock mobile Safari/Chrome audio
+  playBgmStep();
+  bgmTimer = setInterval(playBgmStep, 340);
 }
 
 // ==========================================
