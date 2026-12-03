@@ -124,15 +124,16 @@ async function callLLM(messages, { temperature = 0.85, maxTokens = 220, timeoutM
 
 function sanitizeClue(raw, forbiddenWord) {
   let text = String(raw || '')
-    .replace(/^["'«「『]+|["'»」』]+$/g, '')
+    .replace(/^["'«「『\-•\d.\s]+|["'»」』.!?]+$/g, '')
     .replace(/\r?\n/g, ' ')
     .trim();
   if (!text) return null;
   if (forbiddenWord && text.toLowerCase().includes(forbiddenWord.toLowerCase())) {
     const re = new RegExp(forbiddenWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    text = text.replace(re, 'สิ่งนี้').trim();
+    text = text.replace(re, 'อันนี้').trim();
   }
-  return text.slice(0, 90);
+  // Keep clues short & punchy (max ~36 chars)
+  return text.slice(0, 36);
 }
 
 function parseJsonSafe(raw) {
@@ -151,9 +152,9 @@ function parseJsonSafe(raw) {
 }
 
 // ==========================================
-// Smart Thai Fallback Clues (Non-Repeating + Role/Word-Aware)
+// Smart Thai Fallback Clues (Short 2-4 Word Pro Style)
 // ==========================================
-function pickSmartFallbackClue({ word, isMrWhite, isImposter, packName, cluesSoFar }) {
+function pickSmartFallbackClue({ isMrWhite, isImposter, packName, cluesSoFar }) {
   const used = new Set((cluesSoFar || []).map((c) => c.text));
   const pickUnused = (arr) => {
     const avail = arr.filter((t) => !used.has(t));
@@ -162,111 +163,76 @@ function pickSmartFallbackClue({ word, isMrWhite, isImposter, packName, cluesSoF
   };
 
   if (isMrWhite) {
-    return pickUnused([
-      'อันนี้คนไทยคุ้นเคยกันดีเลยแหละ',
-      'เห็นบ่อยมาก พูดถึงแล้วก็นึกภาพออกเลย',
-      'ของคู่บ้านคู่เมืองที่เจอบ่อยสุดๆ',
-      'หลายคนน่าจะเคยสัมผัสกันมาแล้วนะ',
-    ]);
+    return pickUnused(['คุ้นๆ นะ', 'เจอบ่อยมาก', 'ฮิตตลอด', 'คลาสสิกเลย', 'คนชอบเยอะ']);
   }
 
-  const w = String(word || '');
-  const charLen = w.length;
   const pack = String(packName || '');
 
-  // Subtle role-differentiated clues so human players can actually deduce the Imposter even in fallback mode!
   if (isImposter) {
-    return pickUnused([
-      `คำนี้มีความยาวประมาณ ${charLen} ตัวอักษร แต่สไตล์จะต่างจากแบบปกติหน่อย`,
-      'อันนี้บางคนชอบมาก แต่รสชาติหรือฟีลจะต่างจากตัวคู่แข่งนิดนึง',
-      'ส่วนตัวรู้สึกว่ามันเด่นคนละแบบกับสิ่งที่เพื่อนอาจจะคิดนะ',
-      'เจอได้ในไทยเหมือนกัน แต่วิธีใช้หรือวิธีกินจะมีเอกลักษณ์เฉพาะตัว',
-      'ถ้าเลือกได้หลายคนอาจจะลังเลระหว่างอันนี้กับอีกอย่างที่คล้ายๆ กัน',
-    ]);
+    return pickUnused(['ฟีลคล้ายๆ กัน', 'แล้วแต่คนชอบ', 'สไตล์เฉพาะตัว', 'มีลูกเล่นหน่อย', 'อีกแนวนึง']);
   }
 
-  // Civilian word-pack contextual clues
   if (pack.includes('อาหาร') || pack.includes('สตรีทฟู้ด')) {
-    return pickUnused([
-      'ของกินยอดฮิตที่สั่งกินได้แทบทุกร้านในไทยเลย',
-      `เมนูนี้ชื่อยาวราวๆ ${charLen} ตัวอักษร กินตอนร้อนๆ คือฟินมาก`,
-      'เวลาหิวๆ เดินตลาดหรือร้านตามสั่งมักจะเจอเมนูนี้ตลอด',
-      'กลิ่นหอมโดดเด่นมาก แค่เดินผ่านร้านก็รู้เลยว่าคืออะไร',
-      'คนไทยกินกันตั้งแต่เด็กยันโต เป็นเมนูสามัญประจำบ้านเลย',
-    ]);
+    return pickUnused(['กินร้อนๆ', 'กลิ่นหอมมาก', 'สั่งบ่อย', 'อิ่มจุก', 'เจ้าเด็ด', 'แซ่บเลย']);
   }
   if (pack.includes('เครื่องดื่ม') || pack.includes('คาเฟ่')) {
-    return pickUnused([
-      'สายคาเฟ่หรือร้านน้ำชงต้องเคยสั่งเมนูนี้แน่นอน',
-      `ชื่อเมนูยาวประมาณ ${charLen} ตัวอักษร กินเย็นๆ ชื่นใจสุดๆ`,
-      'รสชาติกลมกล่อม สั่งหวานน้อยหรือหวานปกติก็อร่อย',
-      'บ่ายๆ ง่วงๆ ได้แก้วนี้มาวางบนโต๊ะคือตาสว่างเลย',
-      'หาซื้อง่ายมาก ตั้งแต่รถเข็นข้างทางยันร้านดังในห้าง',
-    ]);
+    return pickUnused(['กินเย็นๆ', 'หวานมัน', 'สั่งหวานน้อย', 'ตาสว่าง', 'แก้วใหญ่', 'สดชื่น']);
   }
   if (pack.includes('สถานที่') || pack.includes('ที่เที่ยว')) {
-    return pickUnused([
-      'แลนด์มาร์กดังในไทยที่วันหยุดคนมักจะแห่กันไปเช็กอิน',
-      `ชื่อสถานที่ยาวประมาณ ${charLen} ตัวอักษร ใครๆ ก็รู้จัก`,
-      'ไปกับเพื่อนหรือครอบครัวก็สนุก ถ่ายรูปสวยแน่นอน',
-      'พูดชื่อขึ้นมาคนไทยนึกบรรยากาศกับจุดเด่นออกทันที',
-      'เป็นจุดหมายยอดนิยมที่หลายคนเคยไปหรืออยากไปสักครั้ง',
-    ]);
+    return pickUnused(['คนแน่นมาก', 'ถ่ายรูปสวย', 'ไปวันหยุด', 'เดินเพลิน', 'รถติดหน่อย', 'ของเยอะ']);
   }
 
-  return pickUnused([
-    `คำนี้ยาวประมาณ ${charLen} ตัวอักษร คนไทยคุ้นเคยกันดีมาก`,
-    'เห็นในชีวิตประจำวันบ่อยสุดๆ ขาดไปมีหงุดหงิดแน่นอน',
-    'เอกลักษณ์ชัดมาก แค่นึกภาพตามก็รู้เลยว่าคืออะไร',
-    'ของคู่ใจคนไทย หาไม่ยากและใช้กันแทบทุกบ้าน',
-    'พูดถึงหมวดนี้ทีไร ชื่อนี้จะลอยขึ้นมาเป็นอันดับแรกๆ เลย',
-  ]);
+  return pickUnused(['ใช้ทุกวัน', 'ขาดไม่ได้', 'เห็นบ่อยมาก', 'คุ้นมือดี', 'พกติดตัว', 'ต้องมี']);
 }
 
 // ==========================================
-// 1. AI Bot Clue Generation
+// 1. AI Bot Clue Generation (Pro Short Clues)
 // ==========================================
 async function generateBotClue({ bot, word, isMrWhite, isImposter, packName, cluesSoFar }) {
   const prevCluesText = cluesSoFar.length
     ? cluesSoFar.map((c) => `- ${c.name}: "${c.text}"`).join('\n')
     : '(ยังไม่มีใครใบ้ คุณเป็นคนแรก)';
 
-  const systemPrompt = `คุณคือผู้เล่นบอทในเกมปาร์ตี้ภาษาไทย "ใครเนียน?" (Undercover / Word Imposter)
-ชื่อของคุณ: ${bot.name}
-บุคลิกของคุณ: ${bot.style}
+  const systemPrompt = `คุณคือผู้เล่นระดับเซียนในเกม "ใครเนียน?" (Undercover / Word Imposter)
+ชื่อ: ${bot.name} (${bot.style})
 
-กติกาการพูดใบ้:
-1. พูดใบ้เป็นภาษาไทยสั้นๆ 1 ประโยค (ไม่เกิน 12 คำ) ที่เจาะจงถึงลักษณะเฉพาะของคำลับคุณ
-2. ห้ามพูดคำลับตรงๆ เด็ดขาด แต่ต้องใบ้ให้สื่อถึงคำของคุณจริงๆ เพื่อให้เพื่อนที่คำเดียวกันรู้
-3. ห้ามใบ้ซ้ำกับคำใบ้ที่เพื่อนพูดไปแล้ว
-4. ตอบกลับมาเฉพาะประโยคคำใบ้เท่านั้น ไม่ต้องมีเครื่องหมายคำพูดหรือคำอธิบาย`;
+กฎเหล็กการใบ้แบบมือโปร:
+1. ใบ้ **สั้นมากๆ แค่ 2–5 คำ (1 วลีสั้นๆ)** เท่านั้น! ห้ามแต่งเป็นประโยคยาวเด็ดขาด (ตัวอย่างที่ดี: "สีส้ม", "กินร้อนๆ", "ต้องเป่า", "คนแน่น", "กลิ่นแรง", "ใช้ตอนเช้า")
+2. ห้ามใบ้ตรงตัวหรือเฉลยง่ายเกินไป! ต้องใบ้อ้อมๆ แบบมีชั้นเชิง ให้คนคำเดียวกันพยักหน้าเข้าใจ แต่สายลับเดาคำไม่ออก
+3. ห้ามพูดคำลับหรือส่วนหนึ่งของคำลับ และห้ามใบ้ซ้ำกับที่เพื่อนพูดไปแล้ว
+4. ตอบกลับมาเฉพาะวลีคำใบ้สั้นๆ เท่านั้น ไม่ต้องมีคำอธิบายหรือเครื่องหมายคำพูด`;
 
   const userPrompt = isMrWhite
-    ? `หมวดคำศัพท์: ${packName}
-คุณคือ Mr. White (คุณไม่มีคำลับ!) ต้องฟังคำใบ้เพื่อนแล้วเนียนใบ้ให้กลมกลืนที่สุด
+    ? `หมวด: ${packName}
+คุณคือ Mr. White (ไม่มีคำลับ) อ่านคำใบ้เพื่อนแล้วใบ้สั้นๆ 2–4 คำให้เนียนตามน้ำ:
+${prevCluesText}
+คำใบ้สั้นๆ ของคุณ:`
+    : isImposter
+    ? `หมวด: ${packName}
+คำลับของคุณ: "${word}"
+(หมายเหตุ: ถ้าสังเกตว่าคำใบ้เพื่อนต่างจากคำคุณ ให้ใบ้สั้นๆ 2–4 คำแบบก้ำกึ่งให้เนียนกลมกลืนที่สุด!)
 คำใบ้ที่เพื่อนพูดไปแล้ว:
 ${prevCluesText}
-
-พิมพ์คำใบ้เนียนๆ ของคุณมา 1 ประโยค:`
-    : `หมวดคำศัพท์: ${packName}
-คำลับของคุณคือ: "${word}"
+คำใบ้สั้นๆ ของคุณ (ห้ามมีคำว่า "${word}"):`
+    : `หมวด: ${packName}
+คำลับของคุณ: "${word}"
+ใบ้สั้นๆ 2–4 คำแบบอ้อมๆ ไม่ให้สายลับเดาออกง่าย:
 คำใบ้ที่เพื่อนพูดไปแล้ว:
 ${prevCluesText}
-
-พิมพ์คำใบ้ของคุณมา 1 ประโยค (ห้ามมีคำว่า "${word}"):`;
+คำใบ้สั้นๆ ของคุณ (ห้ามมีคำว่า "${word}"):`;
 
   const llmReply = await callLLM(
     [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    { temperature: 0.9, maxTokens: 80 }
+    { temperature: 0.9, maxTokens: 32 }
   );
 
   const cleaned = sanitizeClue(llmReply, word);
   if (cleaned) return cleaned;
 
-  return pickSmartFallbackClue({ word, isMrWhite, isImposter, packName, cluesSoFar });
+  return pickSmartFallbackClue({ isMrWhite, isImposter, packName, cluesSoFar });
 }
 
 // ==========================================
