@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=14" />
+  <link rel="stylesheet" href="/styles.css?v=15" />
 </head>
 <body>
   <div class="bg-blobs" aria-hidden="true">
@@ -38,6 +38,19 @@
           <span>🏆 แต้มคุณ <strong id="stat-my-score">0</strong></span>
         </div>
       </header>
+
+      <!-- AI Host Barker Welcome Card -->
+      <div class="card barker-card">
+        <div class="barker-avatar" aria-hidden="true">🎙️</div>
+        <div class="barker-body">
+          <div class="barker-name">พิธีกร AI เรียกแขก</div>
+          <div id="barker-text" class="barker-text">เร่เข้ามาจ้าา! เกม "ใครเนียน?" รวมคำศัพท์ไทยแท้ เล่นคนเดียวกับบอท AI หรือชวนเพื่อนมาจับโป๊ะก็ได้ ฟรีไม่มีโฆษณา!</div>
+          <div class="barker-actions">
+            <button id="btn-barker-speak" type="button" class="btn btn-sm btn-yellow">🔊 ฟังพิธีกรพูด</button>
+            <button id="btn-barker-next" type="button" class="btn btn-sm btn-ghost">🎲 เปลี่ยนมุก</button>
+          </div>
+        </div>
+      </div>
 
       <div class="card main-card">
         <div id="invite-banner" class="invite-banner hidden">
@@ -365,6 +378,6 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=14"></script>
+  <script src="/app.js?v=15"></script>
 </body>
 </html>

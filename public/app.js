@@ -409,11 +409,48 @@ function roleLabelThai(role) {
   return '🏡 ชาวบ้าน';
 }
 
+const BARKER_LINES = [
+  'เร่เข้ามาจ้าา! เกม "ใครเนียน?" รวมคำศัพท์ไทยแท้ ขนมจีน-น้ำเงี้ยว เล่นคนเดียวกับบอท AI หรือชวนเพื่อนมาจับโป๊ะก็ได้ ฟรีไม่มีโฆษณา!',
+  'เหงาอยู่คนเดียวก็เล่นได้นะ! กดปุ่มเหลืองข้างล่าง เดี๋ยวป้าแจ๋วกับพี่หมู AI ไปปั่นเป็นเพื่อนถึงที่เลยจ้า!',
+  'ใครปากแข็ง ใครเนียนเก่ง มาวัดกันเลย! โหวตถูกและไวสุดรับไปเลย 3 แต้มเต็ม โหวตผิดอดแต้มนะจ๊ะ!',
+  'มีทั้งโหมด Simple แจกคำด่วนไม่ต้องมีคนอดเล่น และโหมด Full Game จับเวลา โหวต พิมพ์แซวเถียงกับบอทได้ด้วยนะ!',
+  'อยากเล่นคำศัพท์เฉพาะกลุ่มเพื่อนหรือให้ AI คิดธีมสดๆ ก็จัดได้หมด กดสร้างห้องแล้วส่ง QR ให้เพื่อนสแกนเลย!',
+];
+
+let barkerIdx = Math.floor(Math.random() * BARKER_LINES.length);
+
+function initBarker() {
+  const textEl = $('#barker-text');
+  const speakBtn = $('#btn-barker-speak');
+  const nextBtn = $('#btn-barker-next');
+  if (!textEl) return;
+
+  const showLine = (speak = false) => {
+    const line = BARKER_LINES[barkerIdx % BARKER_LINES.length];
+    textEl.textContent = line;
+    if (speak) speakThai(line, 'gm', true);
+  };
+
+  showLine(false);
+
+  speakBtn?.addEventListener('click', () => {
+    playSound('pop');
+    showLine(true);
+  });
+
+  nextBtn?.addEventListener('click', () => {
+    playSound('pop');
+    barkerIdx = (barkerIdx + 1) % BARKER_LINES.length;
+    showLine(true);
+  });
+}
+
 // ==========================================
 // Initialize Home UI
 // ==========================================
 function initHome() {
   const picker = $('#avatar-picker');
+  initBarker();
   picker.innerHTML = AVATARS.map(
     (av) =>
       `<button type="button" class="avatar-btn ${av === state.avatar ? 'selected' : ''}" data-avatar="${av}">${av}</button>`
