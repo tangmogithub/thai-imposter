@@ -128,7 +128,9 @@ function createRoom(hostPlayer) {
     turnEndsAt: null,
     turnTimer: null,
     votes: {}, // voterId -> targetPlayerId
-    voteHistory: [], // { voterId, targetId, targetRole } across sub-rounds in this round
+    voteTimestamps: {}, // voterId -> ms timestamp when vote was cast
+    pendingBotVoteChats: [], // buffered bot vote comments released only AFTER everyone votes
+    voteHistory: [], // { voterId, targetId, targetRole, votedAt } across sub-rounds in this round
     clues: [], // { id, subRound, playerId, name, avatar, isBot, text, timestamp }
     chat: [], // { id, type: 'chat'|'clue'|'gm'|'vote', playerId, name, avatar, isBot, text, timestamp }
     botThinkingId: null,
@@ -442,7 +444,9 @@ async function runBotsVoting(room, roundSnapshot, subRoundSnapshot) {
     }
 
     room.votes[bot.id] = decision.targetId;
-    pushChat(room, {
+    room.voteTimestamps[bot.id] = Date.now();
+    // Buffer bot's teasing/accusation comment until everyone has voted (no spoilers!)
+    room.pendingBotVoteChats.push({
       type: 'vote',
       playerId: bot.id,
       name: bot.name,
@@ -534,6 +538,8 @@ function enterVotingPhase(room) {
   room.botThinkingId = null;
   room.phase = 'full_voting';
   room.votes = {};
+  room.voteTimestamps = {};
+  room.pendingBotVoteChats = [];
   broadcastRoom(room);
   runBotsVoting(room, room.roundNumber, room.subRound);
 }
@@ -558,34 +564,56 @@ function checkWinCondition(room) {
   const aliveMrW = alive.filter((p) => p.role === 'mrwhite');
   const aliveBad = aliveImps.length + aliveMrW.length;
 
-  // Helper: check if a player actually voted for a real Imposter/Mr. White during this round
-  const votedRight = (playerId) =>
-    (room.voteHistory || []).some(
-      (v) => v.voterId === playerId && (v.targetRole === 'imposter' || v.targetRole === 'mrwhite')
-    );
+  // Map each player -> earliest timestamp of a correct vote (Civilian voting Imposter/Mr.White OR Imposter/Mr.White self-voting!)
+  const earliestCorrectVote = new Map();
+  for (const v of room.voteHistory || []) {
+    const isCorrect = v.targetRole === 'imposter' || v.targetRole === 'mrwhite';
+    if (!isCorrect) continue;
+    const prev = earliestCorrectVote.get(v.voterId);
+    const ts = v.votedAt || Date.now();
+    if (prev === undefined || ts < prev) {
+      earliestCorrectVote.set(v.voterId, ts);
+    }
+  }
+
+  // Rank all players who voted correctly by speed (fastest first -> +3, 2nd -> +2, 3rd+ -> +1)
+  const correctRanked = Array.from(earliestCorrectVote.entries())
+    .sort((a, b) => a[1] - b[1])
+    .map(([pid]) => pid);
+
+  const speedPoints = (pid) => {
+    const idx = correctRanked.indexOf(pid);
+    if (idx === -1) return 0;
+    if (idx === 0) return 3;
+    if (idx === 1) return 2;
+    return 1;
+  };
 
   if (aliveBad === 0) {
     const pointsAwarded = {};
     const scoreReasons = {};
     for (const p of room.players) {
-      if (p.role === 'civilian') {
-        if (votedRight(p.id)) {
-          p.score += 2;
-          pointsAwarded[p.id] = 2;
-          scoreReasons[p.id] = '🎯 โหวตถูกตัวสายลับ';
+      const rankIdx = correctRanked.indexOf(p.id);
+      const pts = speedPoints(p.id);
+      const isBad = p.role === 'imposter' || p.role === 'mrwhite';
+      if (pts > 0) {
+        p.score += pts;
+        pointsAwarded[p.id] = pts;
+        if (isBad) {
+          scoreReasons[p.id] = rankIdx === 0 ? '⚡ รู้ตัวว่าเป็นสายลับ (ไวสุด!)' : '🎯 รู้ตัวว่าเป็นสายลับ!';
         } else {
-          pointsAwarded[p.id] = 0;
-          scoreReasons[p.id] = '❌ โหวตพลาด';
+          scoreReasons[p.id] =
+            rankIdx === 0 ? '⚡ โหวตถูกไวสุด!' : rankIdx === 1 ? '🎯 โหวตถูก (อันดับ 2)' : '🎯 โหวตถูก';
         }
       } else {
         pointsAwarded[p.id] = 0;
-        scoreReasons[p.id] = 'โดนจับได้';
+        scoreReasons[p.id] = isBad ? 'โดนจับได้' : '❌ โหวตพลาด';
       }
     }
     room.winner = {
       team: 'civilian',
       title: 'ฝ่ายชาวบ้านชนะ! 🎉',
-      reason: 'จับสายลับและผู้แฝงตัวได้ครบทุกคนแล้ว! (แจกแต้มเฉพาะคนที่โหวตถูกตัว)',
+      reason: 'จับสายลับได้ครบแล้ว! (โหวตถูกและไวสุดรับ +3, อันดับสอง +2, อื่นๆ +1)',
       pointsAwarded,
       scoreReasons,
     };
@@ -598,15 +626,21 @@ function checkWinCondition(room) {
     const pointsAwarded = {};
     const scoreReasons = {};
     for (const p of room.players) {
+      const rankIdx = correctRanked.indexOf(p.id);
       if (p.role === 'imposter' || p.role === 'mrwhite') {
-        const pts = p.eliminated ? 1 : 3;
+        const pts = p.eliminated ? Math.max(1, speedPoints(p.id)) : 3;
         p.score += pts;
         pointsAwarded[p.id] = pts;
-        scoreReasons[p.id] = p.eliminated ? '😈 ทีมสายลับชนะ' : '😈 เนียนจนรอด!';
-      } else if (votedRight(p.id)) {
-        p.score += 1;
-        pointsAwarded[p.id] = 1;
-        scoreReasons[p.id] = '🎯 จับพิรุธถูก (+1)';
+        scoreReasons[p.id] = p.eliminated
+          ? rankIdx !== -1
+            ? '🎯 รู้ตัวว่าเป็นสายลับ!'
+            : '😈 ทีมสายลับชนะ'
+          : '😈 เนียนจนรอด!';
+      } else if (rankIdx !== -1) {
+        const pts = rankIdx === 0 ? 2 : 1;
+        p.score += pts;
+        pointsAwarded[p.id] = pts;
+        scoreReasons[p.id] = rankIdx === 0 ? '⚡ จับพิรุธถูกไวสุด!' : '🎯 จับพิรุธถูก';
       } else {
         pointsAwarded[p.id] = 0;
         scoreReasons[p.id] = '❌ โหวตพลาด';
@@ -661,6 +695,14 @@ function handleMrWhiteGuessSubmit(room, player, guess) {
 }
 
 function resolveVotes(room) {
+  // Release buffered bot vote teasing comments NOW that everyone has finished voting!
+  if (Array.isArray(room.pendingBotVoteChats) && room.pendingBotVoteChats.length > 0) {
+    for (const msg of room.pendingBotVoteChats) {
+      pushChat(room, msg);
+    }
+    room.pendingBotVoteChats = [];
+  }
+
   const alivePlayers = room.players.filter((p) => !p.eliminated);
   const tally = {};
   const votersByTarget = {};
@@ -681,6 +723,7 @@ function resolveVotes(room) {
         voterId,
         targetId,
         targetRole: target?.role || null,
+        votedAt: room.voteTimestamps?.[voterId] || Date.now(),
       });
     }
   }
@@ -1328,6 +1371,7 @@ io.on('connection', (socket) => {
     if (!target) return cb({ error: 'ไม่พบผู้เล่นที่เลือก' });
 
     room.votes[player.id] = targetId;
+    room.voteTimestamps[player.id] = Date.now();
     cb({ ok: true });
 
     const aliveConnected = room.players.filter((p) => !p.eliminated && p.connected);
