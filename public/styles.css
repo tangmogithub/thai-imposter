@@ -878,13 +878,13 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 .secret-role-hint {
   font-size: 0.88rem;
   opacity: 0.85;
-  margin-bottom: 4px;
+  margin-bottom: 12px;
 }
 
 .secret-word-text {
   font-size: 2.5rem;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.3;
   color: #fde047;
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
 }
@@ -1218,7 +1218,7 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 /* Toast */
 .toast {
   position: fixed;
-  bottom: 24px;
+  top: 20px;
   left: 50%;
   transform: translateX(-50%);
   background: #1e1b4b;

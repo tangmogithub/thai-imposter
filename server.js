@@ -16,6 +16,9 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Avoid 404 console noise for default favicon requests
+app.get('/favicon.ico', (_req, res) => res.status(204).end());
+
 // API: get word packs metadata
 app.get('/api/packs', (_req, res) => {
   res.json(getPackSummaries());
