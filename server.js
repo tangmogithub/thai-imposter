@@ -370,20 +370,6 @@ function advanceSpeaker(room) {
     room.currentSpeakerIndex += 1;
     broadcastRoom(room);
     startSpeakingTurn(room);
-  } else if (room.subRound === 1) {
-    // Finish speaking round 1 -> automatically start speaking round 2 before voting (no teasing after round 1!)
-    room.subRound = 2;
-    room.currentSpeakerIndex = 0;
-    pushChat(room, {
-      type: 'gm',
-      playerId: 'gm',
-      name: '🎙️ พิธีกร AI',
-      avatar: '🎙️',
-      isBot: true,
-      text: 'จบรอบใบ้ที่ 1 แล้ว! มาต่อรอบใบ้ที่ 2 กันเลย ก่อนไปโหวตจับสายลับ!',
-    });
-    broadcastRoom(room);
-    startSpeakingTurn(room);
   } else {
     enterVotingPhase(room);
   }
@@ -395,6 +381,11 @@ function finalizeIfWon(room) {
   applyWinnerPoints(room.players, winner);
   room.winner = winner;
   room.phase = 'full_gameover';
+  // Only release bot teasing comments ONCE the game is actually over & revealed!
+  if (room.pendingBotVoteChats.length > 0) {
+    for (const msg of room.pendingBotVoteChats) pushChat(room, msg);
+    room.pendingBotVoteChats = [];
+  }
   triggerGmCommentary(room, 'gameover', { winnerTitle: winner.title });
   return true;
 }
@@ -420,6 +411,8 @@ function handleMrWhiteGuessSubmit(room, player, guess) {
   };
   room.mrWhiteGuessTarget = null;
   if (!finalizeIfWon(room)) {
+    // Game continues -> discard buffered bot teasing so bots don't spoil mid-game!
+    room.pendingBotVoteChats = [];
     room.phase = 'full_vote_result';
   }
   broadcastRoom(room);
@@ -427,12 +420,6 @@ function handleMrWhiteGuessSubmit(room, player, guess) {
 }
 
 function resolveVotes(room) {
-  // Release buffered bot teasing comments now that everyone has voted
-  if (room.pendingBotVoteChats.length > 0) {
-    for (const msg of room.pendingBotVoteChats) pushChat(room, msg);
-    room.pendingBotVoteChats = [];
-  }
-
   const alivePlayers = room.players.filter((p) => !p.eliminated);
   const tally = {};
   const votersByTarget = {};
@@ -463,6 +450,8 @@ function resolveVotes(room) {
   const topTargets = Object.keys(tally).filter((id) => tally[id] === maxVotes && maxVotes > 0);
 
   if (topTargets.length !== 1) {
+    // Discard buffered bot teasing on tie (game is not over yet!)
+    room.pendingBotVoteChats = [];
     room.lastEliminated = { wasTie: true, maxVotes, voteTally: tally, votersByTarget };
     room.phase = 'full_vote_result';
     broadcastRoom(room);
@@ -494,6 +483,8 @@ function resolveVotes(room) {
   }
 
   if (!finalizeIfWon(room)) {
+    // Game continues -> discard buffered bot teasing so bots don't spoil mid-game!
+    room.pendingBotVoteChats = [];
     room.phase = 'full_vote_result';
     triggerGmCommentary(
       room,
