@@ -1598,6 +1598,7 @@ function renderGameOver(panel, room, isHost) {
 socket.on('room_state', (room) => {
   const prevPhase = state.lastPhase;
   const prevSpeakerId = state.lastSpeakerId;
+  const prevPlayerCount = state.room?.players?.length || 0;
   state.room = room;
   state.lastPhase = room.phase;
   state.lastSpeakerId = room.currentSpeakerId;
@@ -1607,7 +1608,6 @@ socket.on('room_state', (room) => {
     rememberPairKey(room.packInfo.pairKey);
   }
 
-  const prevPlayerCount = state.room?.players?.length || 0;
   if (prevPhase === 'lobby' && room.phase === 'lobby' && room.players.length > prevPlayerCount) {
     playSound('join');
   }

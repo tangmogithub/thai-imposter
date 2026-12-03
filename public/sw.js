@@ -1,4 +1,4 @@
-const CACHE_NAME = 'thai-imposter-v12';
+const CACHE_NAME = 'thai-imposter-v13';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
