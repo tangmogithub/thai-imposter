@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ใครเนียน? — เกมทายคำสายลับฉบับคนไทย</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕵️</text></svg>" />
+  <meta name="theme-color" content="#ff5a36" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ใครเนียน?" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -78,6 +84,18 @@
           <li>วนกันพูดใบ้ทีละคน ห้ามพูดคำตรงๆ แล้วช่วยกันจับผิดว่า <strong>ใครเนียน?!</strong></li>
         </ol>
       </details>
+
+      <!-- Install PWA Card (shown on Android/Chrome/Edge & iOS Safari when not installed) -->
+      <div id="install-card" class="card install-card hidden">
+        <div class="install-card-info">
+          <img src="/icon-192.png" alt="ใครเนียน?" class="install-icon" />
+          <div>
+            <div class="install-title">ติดตั้ง "ใครเนียน?" ลงเครื่อง</div>
+            <div class="install-sub">เปิดเล่นเต็มจอจากหน้าโฮมได้ทันที ไม่ต้องพิมพ์ลิงก์ใหม่!</div>
+          </div>
+        </div>
+        <button id="btn-install-app" class="btn btn-mint btn-block">📲 ติดตั้งแอปลงเครื่อง</button>
+      </div>
     </section>
 
     <!-- ==================== LOBBY SCREEN ==================== -->
@@ -257,6 +275,20 @@
       </div>
       <div id="qr-url-text" class="qr-url-text"></div>
       <button id="btn-close-qr" class="btn btn-primary btn-block">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <!-- ==================== iOS INSTALL GUIDE MODAL ==================== -->
+  <div id="modal-ios-install" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="ios-modal-backdrop"></div>
+    <div class="modal-card">
+      <h3>📲 ติดตั้งลง iPhone / iPad</h3>
+      <p class="modal-sub">ทำตาม 2 ขั้นตอนง่ายๆ ใน Safari ครับ</p>
+      <ol class="ios-steps">
+        <li>แตะปุ่ม <strong>แชร์ (⬆️)</strong> ที่แถบด้านล่างของ Safari</li>
+        <li>เลื่อนลงแล้วแตะ <strong>"เพิ่มไปยังหน้าจอโฮม"</strong> (Add to Home Screen) แล้วกด <strong>เพิ่ม</strong></li>
+      </ol>
+      <button id="btn-close-ios-install" class="btn btn-primary btn-block">เข้าใจแล้ว!</button>
     </div>
   </div>
 

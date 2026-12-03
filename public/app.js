@@ -1045,9 +1045,72 @@ socket.on('connect', () => {
   }
 });
 
+// ==========================================
+// PWA Install Support (Android/Desktop + iOS)
+// ==========================================
+let deferredInstallPrompt = null;
+
+function initPWA() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  if (isStandalone) return;
+
+  const installCard = $('#install-card');
+  const installBtn = $('#btn-install-app');
+  const iosModal = $('#modal-ios-install');
+
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+
+  // On iOS Safari, show the install card immediately with 2-step guide
+  if (isIOS && installCard) {
+    installCard.classList.remove('hidden');
+  }
+
+  // On Android / Chrome / Edge, capture native install prompt
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installCard) installCard.classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (installCard) installCard.classList.add('hidden');
+    showToast('ติดตั้งแอป "ใครเนียน?" เรียบร้อยแล้ว! 🎉');
+  });
+
+  installBtn?.addEventListener('click', async () => {
+    playSound('pop');
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (outcome === 'accepted') {
+        installCard?.classList.add('hidden');
+      }
+      return;
+    }
+    if (isIOS) {
+      iosModal?.classList.remove('hidden');
+      return;
+    }
+    showToast('กดเมนู ⋮ ของเบราว์เซอร์ แล้วเลือก "ติดตั้งแอป / เพิ่มลงหน้าจอหลัก" ได้เลยครับ');
+  });
+
+  $('#btn-close-ios-install')?.addEventListener('click', () => iosModal?.classList.add('hidden'));
+  $('#ios-modal-backdrop')?.addEventListener('click', () => iosModal?.classList.add('hidden'));
+}
+
 // Boot
 (async function boot() {
   updateSoundIcons();
+  initPWA();
   await loadPacks();
   initHome();
   initLobbyEvents();
