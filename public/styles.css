@@ -36,7 +36,7 @@ html, body {
   background-position: 0 0, 11px 11px;
   color: var(--ink);
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 h1, h2, h3, .room-code-big, .secret-word-text, .btn {
@@ -68,6 +68,7 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   max-width: 520px;
   margin: 0 auto;
   padding: 16px 16px 100px;
+  overflow-x: clip;
 }
 
 .screen {
@@ -1794,4 +1795,96 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   font-weight: 700;
   color: var(--ink);
   margin-top: 4px;
+}
+
+/* ==================== FOLDABLE & NARROW SCREEN SAFETY (OPPO Find N6) ==================== */
+/* Prevent grid/flex children from forcing horizontal overflow on narrow cover screens */
+.input-lg,
+.input-sm,
+.select-sm,
+.chat-input-row > *,
+.ai-pack-row > *,
+.join-row > *,
+.mode-card,
+.player-chip,
+.reveal-word-pill,
+.topbar > * {
+  min-width: 0;
+}
+
+/* Folded narrow cover screen (<= 380px): untouched on standard 390px+ phones */
+@media (max-width: 380px) {
+  .app-shell {
+    padding: 12px 12px 92px;
+  }
+  .card {
+    padding: 14px;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .hero-mascot-wrap {
+    max-width: 210px;
+  }
+  .hero-title {
+    font-size: 2.55rem;
+  }
+  .room-code-big {
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+  }
+  .topbar {
+    gap: 6px;
+  }
+  .btn-icon {
+    padding: 5px 8px;
+    font-size: 0.82rem;
+  }
+  .audio-pills .btn-icon {
+    padding: 5px 6px;
+    font-size: 0.84rem;
+  }
+  .pill {
+    padding: 4px 8px;
+    font-size: 0.74rem;
+  }
+  .join-row {
+    grid-template-columns: 1fr;
+  }
+  .chat-input-row {
+    gap: 6px;
+  }
+  .btn-mic {
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+  }
+  #btn-send-chat {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  .secret-word-text {
+    font-size: 2rem;
+  }
+  .reaction-btn {
+    font-size: 1.15rem;
+    padding: 4px 0;
+  }
+  .reveal-word-pill .word {
+    font-size: 1.2rem;
+  }
+}
+
+/* Unfolded foldable inner screen (square-ish aspect ratio ~700-800px) */
+@media (min-width: 600px) and (max-height: 850px) {
+  .app-shell {
+    max-width: 560px;
+    padding: 14px 20px 80px;
+  }
+  .hero-mascot-wrap {
+    max-width: 220px;
+  }
+  .secret-card {
+    min-height: 155px;
+    padding: 18px 16px;
+  }
 }
