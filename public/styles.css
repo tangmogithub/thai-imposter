@@ -1,9 +1,9 @@
 :root {
-  --bg: #fffbf2;
+  --bg: #fff8e7;
   --surface: #ffffff;
-  --ink: #1e1b4b;
-  --ink-muted: #64748b;
-  --border: #e2e8f0;
+  --ink: #1a163a;
+  --ink-muted: #524d73;
+  --border: #1a163a;
   --primary: #ff5a36;
   --primary-dark: #d93b18;
   --secondary: #7c3aed;
@@ -14,8 +14,9 @@
   --mint-dark: #059669;
   --danger: #ef4444;
   --danger-dark: #b91c1c;
-  --radius: 20px;
-  --shadow: 0 10px 25px -5px rgba(30, 27, 75, 0.08), 0 4px 10px -6px rgba(30, 27, 75, 0.05);
+  --radius: 22px;
+  --shadow: 5px 5px 0 #1a163a;
+  --shadow-sm: 3px 3px 0 #1a163a;
 }
 
 * {
@@ -27,7 +28,12 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(rgba(245, 158, 11, 0.22) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(255, 90, 54, 0.12) 1.5px, transparent 1.5px);
+  background-size: 22px 22px;
+  background-position: 0 0, 11px 11px;
   color: var(--ink);
   min-height: 100dvh;
   overflow-x: hidden;
@@ -37,44 +43,22 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   font-family: 'Kanit', 'Prompt', sans-serif;
 }
 
-/* Soft Playful Background Blobs */
-.bg-blobs {
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 300;
+  pointer-events: none;
+}
+
+.bg-halftone {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  overflow: hidden;
-}
-
-.blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.45;
-}
-
-.blob-1 {
-  width: 300px;
-  height: 300px;
-  background: #fde68a;
-  top: -80px;
-  left: -80px;
-}
-
-.blob-2 {
-  width: 280px;
-  height: 280px;
-  background: #fecdd3;
-  top: 25%;
-  right: -90px;
-}
-
-.blob-3 {
-  width: 320px;
-  height: 320px;
-  background: #ddd6fe;
-  bottom: -100px;
-  left: 10%;
+  background: radial-gradient(circle at 88% 8%, rgba(255, 184, 0, 0.16), transparent 36%),
+              radial-gradient(circle at 12% 75%, rgba(124, 58, 237, 0.10), transparent 38%);
 }
 
 /* App Shell */
@@ -103,32 +87,56 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 /* Hero */
 .hero {
   text-align: center;
-  padding: 20px 8px 18px;
+  padding: 12px 8px 16px;
 }
 
 .hero-badge {
   display: inline-block;
-  background: #fef3c7;
-  color: #b45309;
-  font-weight: 600;
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 700;
   font-size: 0.8rem;
   padding: 5px 14px;
   border-radius: 999px;
-  border: 2px solid #fde68a;
-  margin-bottom: 10px;
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 12px;
+}
+
+.hero-mascot-wrap {
+  max-width: 268px;
+  margin: 0 auto 10px;
+  border-radius: 22px;
+  border: 3.5px solid var(--ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  background: var(--bg);
+  transform: rotate(-1deg);
+}
+
+.hero-mascot {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .hero-title {
-  font-size: 3.1rem;
+  font-size: 3.25rem;
   font-weight: 800;
   line-height: 1.05;
   margin: 0;
   letter-spacing: -0.5px;
-  color: var(--ink);
+  color: var(--primary);
+  text-shadow:
+    -2px -2px 0 var(--ink),
+     2px -2px 0 var(--ink),
+    -2px  2px 0 var(--ink),
+     2px  2px 0 var(--ink),
+     0px  5px 0 var(--ink);
 }
 
 .hero-title span {
-  color: var(--primary);
+  color: var(--yellow);
 }
 
 .hero-sub {
@@ -208,13 +216,13 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   flex-wrap: wrap;
 }
 
-/* Cards */
+/* Cards (Arcade Sticker Style) */
 .card {
   background: var(--surface);
-  border: 2px solid #f1f5f9;
+  border: 3px solid var(--ink);
   border-radius: var(--radius);
   padding: 18px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   box-shadow: var(--shadow);
 }
 
@@ -321,22 +329,24 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   box-shadow: 0 3px 10px rgba(255, 90, 54, 0.22);
 }
 
-/* Buttons (Playful Chunky 3D Feel) */
+/* Buttons (Pop-Art Arcade Sticker Tactile Feel) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: none;
+  border: 3px solid var(--ink);
   border-radius: 16px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: transform 0.1s, filter 0.15s;
+  transition: transform 0.08s, box-shadow 0.08s;
   user-select: none;
+  box-shadow: 0 5px 0 var(--ink);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--ink);
 }
 
 .btn:disabled {
@@ -361,49 +371,49 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 .btn-sm {
   padding: 8px 14px;
   font-size: 0.9rem;
-  border-radius: 12px;
+  border-radius: 13px;
+  border-width: 2.5px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn-sm:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
 }
 
 .btn-primary {
   background: var(--primary);
   color: #fff;
-  box-shadow: 0 4px 0 var(--primary-dark);
 }
 
 .btn-secondary {
   background: var(--secondary);
   color: #fff;
-  box-shadow: 0 4px 0 var(--secondary-dark);
 }
 
 .btn-yellow {
   background: var(--yellow);
   color: var(--ink);
-  box-shadow: 0 4px 0 var(--yellow-dark);
 }
 
 .btn-purple {
   background: #ede9fe;
-  color: var(--secondary-dark);
-  box-shadow: 0 4px 0 #c4b5fd;
+  color: var(--ink);
 }
 
 .btn-mint {
   background: var(--mint);
   color: #fff;
-  box-shadow: 0 4px 0 var(--mint-dark);
 }
 
 .btn-ghost {
-  background: #f1f5f9;
+  background: #f8fafc;
   color: var(--ink);
-  box-shadow: 0 3px 0 #cbd5e1;
 }
 
 .btn-danger {
   background: var(--danger);
   color: #fff;
-  box-shadow: 0 4px 0 var(--danger-dark);
 }
 
 .btn-link {
@@ -423,14 +433,15 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 
 .btn-icon {
   background: #ffffff;
-  border: 2px solid var(--border);
+  border: 2.5px solid var(--ink);
   border-radius: 12px;
   padding: 7px 12px;
   font-family: inherit;
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
   cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 /* Divider & Join Row */
@@ -629,8 +640,9 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   gap: 8px;
   padding: 9px 11px;
   border-radius: 14px;
-  background: #f8fafc;
-  border: 2px solid #f1f5f9;
+  background: #ffffff;
+  border: 2.5px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
   position: relative;
 }
 
@@ -930,9 +942,18 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
 
 .secret-card {
   position: relative;
-  min-height: 175px;
+  min-height: 185px;
   border-radius: 24px;
-  background: linear-gradient(135deg, #ff5a36 0%, #ff8a00 100%);
+  border: 3.5px solid var(--ink);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.08),
+      rgba(255, 255, 255, 0.08) 12px,
+      transparent 12px,
+      transparent 24px
+    ),
+    linear-gradient(135deg, #7c3aed 0%, #9333ea 100%);
   color: #fff;
   display: flex;
   align-items: center;
@@ -944,19 +965,19 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: none;
-  box-shadow: 0 12px 26px rgba(255, 90, 54, 0.28);
-  transition: transform 0.15s, background 0.2s;
+  box-shadow: 6px 6px 0 var(--ink);
+  transition: transform 0.12s, box-shadow 0.12s, background 0.18s;
   overflow: hidden;
 }
 
 .secret-card.peeking {
-  transform: scale(0.985);
-  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
-  box-shadow: 0 12px 28px rgba(67, 56, 202, 0.35);
+  transform: translate(3px, 3px);
+  background: linear-gradient(135deg, #1a163a 0%, #312e81 100%);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
 .secret-card.peeking.is-mrwhite {
-  background: linear-gradient(135deg, #334155 0%, #0f172a 100%);
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
 }
 
 .secret-cover, .secret-content {

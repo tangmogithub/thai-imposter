@@ -369,6 +369,60 @@ function startVoiceInput(inputEl, micBtn) {
 }
 
 // ==========================================
+// Pop-Art Confetti Celebration Burst
+// ==========================================
+function launchConfetti() {
+  const canvas = $('#confetti-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.classList.remove('hidden');
+
+  const colors = ['#ff5a36', '#ffb800', '#7c3aed', '#10b981', '#38bdf8'];
+  const pieces = Array.from({ length: 65 }, () => ({
+    x: Math.random() * canvas.width,
+    y: -20 - Math.random() * 140,
+    w: 8 + Math.random() * 7,
+    h: 6 + Math.random() * 6,
+    vx: (Math.random() - 0.5) * 4.5,
+    vy: 3.5 + Math.random() * 4.5,
+    rot: Math.random() * Math.PI * 2,
+    vRot: (Math.random() - 0.5) * 0.2,
+    color: colors[Math.floor(Math.random() * colors.length)],
+  }));
+
+  const startedAt = performance.now();
+  function frame(now) {
+    const elapsed = now - startedAt;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vRot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#1a163a';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (elapsed < 2300) {
+      requestAnimationFrame(frame);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.classList.add('hidden');
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ==========================================
 // Helpers
 // ==========================================
 const $ = (sel) => document.querySelector(sel);
@@ -1692,9 +1746,13 @@ socket.on('room_state', (room) => {
 
   if (prevPhase !== room.phase) {
     if (room.phase === 'simple_play' || room.phase === 'full_speaking') playSound('deal');
-    if (room.phase === 'simple_reveal') playSound('reveal');
+    if (room.phase === 'simple_reveal') {
+      playSound('reveal');
+      launchConfetti();
+    }
     if (room.phase === 'full_gameover') {
       playSound(room.winner?.team === 'civilian' ? 'win_civ' : 'win_imp');
+      launchConfetti();
       const myPts = room.winner?.pointsAwarded?.[room.me?.id] || 0;
       recordMyRoundScore(myPts);
     }
