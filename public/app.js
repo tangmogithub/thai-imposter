@@ -936,6 +936,147 @@ function initLobbyEvents() {
   $('#btn-chat-mic')?.addEventListener('click', () => {
     startVoiceInput($('#input-chat'), $('#btn-chat-mic'));
   });
+
+  state.lastPenalty = null;
+  // Reaction bar buttons
+  $$('.reaction-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playSound('pop');
+      socket.emit('send_reaction', { emoji: btn.dataset.emoji });
+    });
+  });
+}
+
+function spawnFloatingReaction({ emoji, name }) {
+  const layer = $('#reactions-layer');
+  if (!layer) return;
+  const el = document.createElement('div');
+  el.className = 'floating-reaction';
+  const leftPct = 10 + Math.random() * 64;
+  el.style.left = `${leftPct}%`;
+  el.innerHTML = `<span class="rx-emoji">${escapeHtml(emoji)}</span><span>${escapeHtml(name)}</span>`;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 2450);
+}
+
+function downloadResultCard(room) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 720;
+  canvas.height = 960;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Background cream halftone
+  ctx.fillStyle = '#fff8e7';
+  ctx.fillRect(0, 0, 720, 960);
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+  for (let y = 16; y < 960; y += 28) {
+    for (let x = 16; x < 720; x += 28) {
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const drawBox = (x, y, w, h, fill, radius = 24) => {
+    ctx.fillStyle = '#1a163a';
+    ctx.beginPath();
+    ctx.roundRect(x + 7, y + 7, w, h, radius);
+    ctx.fill();
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = '#1a163a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+    ctx.stroke();
+  };
+
+  // Title
+  ctx.textAlign = 'center';
+  ctx.font = '800 56px Kanit, Prompt, sans-serif';
+  ctx.fillStyle = '#1a163a';
+  ctx.fillText('ใครเนียน? — สรุปผลเกม', 364, 84);
+  ctx.fillStyle = '#ff5a36';
+  ctx.fillText('ใครเนียน? — สรุปผลเกม', 360, 80);
+
+  // Winner Banner
+  const w = room.winner || { title: 'จบเกม!', reason: '' };
+  const bannerFill = w.team === 'civilian' ? '#10b981' : w.team === 'mrwhite' ? '#334155' : '#ef4444';
+  drawBox(48, 115, 624, 128, bannerFill);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 38px Kanit, Prompt, sans-serif';
+  ctx.fillText(String(w.title || 'จบเกม!').slice(0, 30), 360, 174);
+  ctx.font = '500 21px Prompt, sans-serif';
+  ctx.fillText(`รอบที่ ${room.roundNumber} · ห้อง ${room.code}`, 360, 214);
+
+  // Words boxes
+  drawBox(48, 270, 298, 126, '#ecfdf5');
+  ctx.fillStyle = '#065f46';
+  ctx.font = '700 20px Prompt, sans-serif';
+  ctx.fillText('🏡 คำของชาวบ้าน', 197, 312);
+  ctx.font = '800 34px Kanit, Prompt, sans-serif';
+  ctx.fillText(String(room.packInfo?.civilianWord || '-').slice(0, 16), 197, 362);
+
+  drawBox(374, 270, 298, 126, '#fef2f2');
+  ctx.fillStyle = '#991b1b';
+  ctx.font = '700 20px Prompt, sans-serif';
+  ctx.fillText('😈 คำของ Imposter', 523, 312);
+  ctx.font = '800 34px Kanit, Prompt, sans-serif';
+  ctx.fillText(String(room.packInfo?.imposterWord || '-').slice(0, 16), 523, 362);
+
+  // Leaderboard (Top 5)
+  drawBox(48, 424, 624, 444, '#ffffff');
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1a163a';
+  ctx.font = '800 26px Kanit, Prompt, sans-serif';
+  ctx.fillText('🏆 ตารางคะแนนรอบนี้', 80, 474);
+
+  const ranked = [...room.players].sort((a, b) => b.score - a.score).slice(0, 5);
+  const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+  ranked.forEach((p, idx) => {
+    const ry = 502 + idx * 68;
+    ctx.fillStyle = p.role === 'imposter' ? '#fef2f2' : p.role === 'mrwhite' ? '#f1f5f9' : '#f8fafc';
+    ctx.strokeStyle = '#1a163a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(76, ry, 568, 54, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#1a163a';
+    ctx.font = '700 22px Kanit, Prompt, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${medals[idx]} ${p.avatar || ''} ${p.name}`, 96, ry + 35);
+
+    ctx.textAlign = 'right';
+    const pts = w.pointsAwarded?.[p.id] || 0;
+    ctx.fillText(`${p.score} แต้ม${pts > 0 ? ` (+${pts})` : ''}`, 624, ry + 35);
+  });
+
+  // Footer
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#524d73';
+  ctx.font = '600 18px Prompt, sans-serif';
+  ctx.fillText('เล่นฟรีกับเพื่อนหรือบอท AI ที่ thai-imposter-web-production.up.railway.app', 360, 918);
+
+  canvas.toBlob(async (blob) => {
+    if (!blob) return;
+    const file = new File([blob], `thai-imposter-round-${room.roundNumber}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ title: 'ใครเนียน? — สรุปผลเกม', files: [file] });
+        return;
+      } catch (_) {}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `thai-imposter-round-${room.roundNumber}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('📸 บันทึกรูปสรุปผลลงเครื่องแล้ว! ส่งแชร์ให้เพื่อนได้เลย');
+  }, 'image/png');
 }
 
 // ==========================================
@@ -1362,13 +1503,23 @@ function renderSimpleReveal(panel, room, isHost) {
         isHost
           ? `
         <div class="action-stack">
+          <button id="btn-spin-penalty" class="btn btn-yellow btn-block">🎡 สุ่มบทลงโทษคนแพ้!</button>
           <button id="btn-next-round" class="btn btn-primary btn-block btn-lg">🎲 แจกคำรอบใหม่ทันที!</button>
           <button id="btn-to-lobby" class="btn btn-ghost btn-block">⚙️ กลับห้องตั้งค่า</button>
         </div>`
           : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องกดแจกคำรอบใหม่...</div>`
       }
+      <div id="penalty-slot"></div>
     </div>
   `;
+
+  if (state.lastPenalty) renderPenaltyBanner(state.lastPenalty);
+  $('#btn-spin-penalty')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('spin_penalty', {}, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
 
   $('#btn-next-round')?.addEventListener('click', () => {
     playSound('deal');
@@ -1429,6 +1580,12 @@ function renderFullSpeaking(panel, room, isHost) {
 
       <div class="action-stack">
         ${
+          isMyTurn && !room.me?.isMrWhite
+            ? `<button id="btn-ai-hint" class="btn btn-purple btn-block btn-sm">💡 คิดไม่ออก? ขอไอเดียใบ้จาก AI (1/รอบ)</button>
+               <div id="private-hint-box" class="hint-box hidden"></div>`
+            : ''
+        }
+        ${
           canAdvance && !isBotTurn
             ? `<button id="btn-next-speaker" class="btn btn-ghost btn-block btn-sm">
                 ${
@@ -1447,6 +1604,26 @@ function renderFullSpeaking(panel, room, isHost) {
       </div>
     </div>
   `;
+
+  $('#btn-ai-hint')?.addEventListener('click', () => {
+    const btn = $('#btn-ai-hint');
+    btn.disabled = true;
+    btn.textContent = '⏳ กำลังแอบกระซิบไอเดีย...';
+    socket.emit('request_hint', {}, (res) => {
+      if (res.error) {
+        showToast(res.error);
+        btn.textContent = '💡 ใช้ตัวช่วยรอบนี้ไปแล้ว';
+        return;
+      }
+      playSound('peek');
+      const box = $('#private-hint-box');
+      if (box) {
+        box.textContent = `🤫 ไอเดียใบ้ลับ (เห็นคนเดียว): "${res.hint}"`;
+        box.classList.remove('hidden');
+      }
+      btn.textContent = '✅ ใช้ตัวช่วยรอบนี้แล้ว';
+    });
+  });
 
   $('#btn-next-speaker')?.addEventListener('click', () => {
     playSound('pop');
@@ -1703,10 +1880,16 @@ function renderGameOver(panel, room, isHost) {
           .join('')}
       </div>
 
+      <div class="action-stack">
+        <button id="btn-share-card" class="btn btn-mint btn-block">📸 เซฟรูปสรุปผลแชร์เพื่อน</button>
+      </div>
+      <div id="penalty-slot"></div>
+
       ${
         isHost
           ? `
         <div class="action-stack">
+          <button id="btn-spin-penalty" class="btn btn-yellow btn-block">🎡 สุ่มบทลงโทษคนแพ้!</button>
           <button id="btn-play-again" class="btn btn-primary btn-block btn-lg">🎲 เล่นรอบใหม่ทันที!</button>
           <button id="btn-gameover-lobby" class="btn btn-ghost btn-block">⚙️ กลับห้องตั้งค่า</button>
         </div>`
@@ -1714,6 +1897,18 @@ function renderGameOver(panel, room, isHost) {
       }
     </div>
   `;
+
+  if (state.lastPenalty) renderPenaltyBanner(state.lastPenalty);
+  $('#btn-share-card')?.addEventListener('click', () => {
+    playSound('pop');
+    downloadResultCard(room);
+  });
+  $('#btn-spin-penalty')?.addEventListener('click', () => {
+    playSound('pop');
+    socket.emit('spin_penalty', {}, (res) => {
+      if (res.error) showToast(res.error);
+    });
+  });
 
   $('#btn-play-again')?.addEventListener('click', () => {
     playSound('deal');
@@ -1745,6 +1940,9 @@ socket.on('room_state', (room) => {
   }
 
   if (prevPhase !== room.phase) {
+    if (room.phase === 'simple_play' || room.phase === 'full_speaking' || room.phase === 'lobby') {
+      state.lastPenalty = null;
+    }
     if (room.phase === 'simple_play' || room.phase === 'full_speaking') playSound('deal');
     if (room.phase === 'simple_reveal') {
       playSound('reveal');
@@ -1787,6 +1985,27 @@ socket.on('room_state', (room) => {
       $('#input-chat')?.focus();
     }, 220);
   }
+});
+
+function renderPenaltyBanner(penalty) {
+  const slot = $('#penalty-slot');
+  if (!slot || !penalty) return;
+  slot.innerHTML = `
+    <div class="penalty-banner">
+      <div class="penalty-title">🎡 บทลงโทษรอบนี้ (หมุนโดย ${escapeHtml(penalty.spunBy || 'หัวหน้าห้อง')})</div>
+      <div class="penalty-text">${escapeHtml(penalty.text)}</div>
+    </div>
+  `;
+}
+
+socket.on('reaction_event', (data) => {
+  spawnFloatingReaction(data);
+});
+
+socket.on('penalty_event', (data) => {
+  state.lastPenalty = data;
+  playSound('tie');
+  renderPenaltyBanner(data);
 });
 
 // Live chat & TTS announcement for incoming clues / AI GM / bot accusations

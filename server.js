@@ -16,6 +16,7 @@ const {
   generateThemeWordPairs,
   generateGmCommentary,
   generateBotChatReply,
+  generatePrivateHint,
 } = require('./services/ai');
 const {
   evaluateWinCondition,
@@ -516,6 +517,7 @@ function startNewRound(room) {
   room.pendingBotVoteChats = [];
   room.voteHistory = [];
   room.clues = [];
+  room.hintsUsed = new Set();
   room.botThinkingId = null;
   room.lastEliminated = null;
   room.mrWhiteGuessTarget = null;
@@ -877,6 +879,92 @@ io.on('connection', (socket) => {
         broadcastRoom(room);
       }, 1400);
     }
+  });
+
+  const ALLOWED_REACTIONS = new Set(['😂', '😱', '🧢', '🔥', '🤔', '👏']);
+  const PARTY_PENALTIES = [
+    'พูดลงท้ายว่า "เมี๊ยว~" จนจบตานี้! 🐱',
+    'ห้ามพูดคำว่า "ใช่/ไม่" ตลอดรอบหน้า! 🤐',
+    'ตาหน้าใบ้ได้แค่ 2 คำเท่านั้น! ⚡',
+    'ดื่มน้ำ / ชนแก้ว 1 อึกใหญ่ๆ! 🍻',
+    'ทำหน้าตาหล่อ/สวยที่สุดค้างไว้ 5 วินาที! 📸',
+    'ชมคนข้างซ้าย 1 ประโยคแบบจริงจังสุดๆ! 💖',
+    'ร้องเพลงฮุก 1 ท่อนสั้นๆ ให้เพื่อนฟัง! 🎤',
+    'เล่าความลับขำๆ ของตัวเอง 1 เรื่อง! 🤫',
+    'พูดเสียงสอง/เสียงหล่อ 1 รอบเต็ม! 🎭',
+    'รอดตัวฟรี! เปลี่ยนเป็นสั่งเพื่อน 1 คนทำแทนได้! 👑',
+  ];
+
+  // Live floating emoji reactions
+  socket.on('send_reaction', ({ emoji }, cb = () => {}) => {
+    const found = findPlayerRoom(socket.id);
+    if (!found) return cb({ error: 'ไม่พบห้อง' });
+    const { room, player } = found;
+    if (!ALLOWED_REACTIONS.has(emoji)) return cb({ error: 'อีโมจิไม่ถูกต้อง' });
+    const now = Date.now();
+    if (now - (player.lastReactionAt || 0) < 900) return cb({ ok: true });
+    player.lastReactionAt = now;
+    for (const p of room.players) {
+      if (p.socketId) {
+        io.to(p.socketId).emit('reaction_event', {
+          emoji,
+          name: player.name,
+          avatar: player.avatar,
+        });
+      }
+    }
+    cb({ ok: true });
+  });
+
+  // Private AI Hint Helper (1 per player per round, never broadcasts!)
+  socket.on('request_hint', async (_d, cb = () => {}) => {
+    const found = findPlayerRoom(socket.id);
+    if (!found) return cb({ error: 'ไม่พบห้อง' });
+    const { room, player } = found;
+    if (room.phase !== 'full_speaking' && room.phase !== 'simple_play') {
+      return cb({ error: 'ขอไอเดียคำใบ้ได้เฉพาะตอนกำลังเล่นครับ' });
+    }
+    if (player.role === 'mrwhite' || !player.word) {
+      return cb({ error: 'Mr. White ไม่มีคำลับให้ช่วยคิดครับ เนียนตามเพื่อนเอาเลย!' });
+    }
+    if (!room.hintsUsed) room.hintsUsed = new Set();
+    if (room.hintsUsed.has(player.id)) {
+      return cb({ error: 'รอบนี้ใช้ตัวช่วยไปแล้วครับ (1 ครั้ง/รอบ)' });
+    }
+    room.hintsUsed.add(player.id);
+    const hint = await generatePrivateHint({
+      word: player.word,
+      packName: room.currentPair?.packName || 'ทั่วไป',
+      cluesSoFar: room.clues,
+    });
+    cb({ ok: true, hint });
+  });
+
+  // Party Penalty Wheel (host only, on reveal / gameover)
+  socket.on('spin_penalty', (_d, cb = () => {}) => {
+    const found = findPlayerRoom(socket.id);
+    if (!found || found.player.id !== found.room.hostId) {
+      return cb({ error: 'เฉพาะหัวหน้าห้องเท่านั้นที่หมุนบทลงโทษได้ครับ' });
+    }
+    const { room, player } = found;
+    if (room.phase !== 'full_gameover' && room.phase !== 'simple_reveal') {
+      return cb({ error: 'สุ่มบทลงโทษได้หลังจบเกมหรือเฉลยแล้วครับ' });
+    }
+    const text = PARTY_PENALTIES[Math.floor(Math.random() * PARTY_PENALTIES.length)];
+    for (const p of room.players) {
+      if (p.socketId) {
+        io.to(p.socketId).emit('penalty_event', { text, spunBy: player.name });
+      }
+    }
+    pushChat(room, {
+      type: 'gm',
+      playerId: 'gm',
+      name: '🎡 วงล้อบทลงโทษ',
+      avatar: '🎡',
+      isBot: true,
+      text: `บทลงโทษรอบนี้: ${text}`,
+    });
+    cb({ ok: true, text });
   });
 
   socket.on('reroll_starter', (_d, cb = () => {}) => {

@@ -580,6 +580,32 @@ ${senderName} เพิ่งพิมพ์ว่า: "${userMessage}"
   return playful[Math.floor(Math.random() * playful.length)];
 }
 
+// ==========================================
+// 7. Private AI Hint Helper (for stuck human players)
+// ==========================================
+async function generatePrivateHint({ word, packName, cluesSoFar }) {
+  const prevClues = (cluesSoFar || []).map((c) => c.text).join(', ') || '(ยังไม่มี)';
+  const llmReply = await callLLM(
+    [
+      {
+        role: 'system',
+        content:
+          'คุณคือโค้ชเกม "ใครเนียน?" ช่วยคิดไอเดียคำใบ้ภาษาไทยสั้นๆ 2–4 คำ ให้ผู้เล่นเอาไปใช้ใบ้แบบมีชั้นเชิง (ห้ามมีคำลับตรงๆ และห้ามซ้ำกับคำใบ้ที่มีแล้ว) ตอบกลับเฉพาะวลีคำใบ้ 1 วลีเท่านั้น',
+      },
+      {
+        role: 'user',
+        content: `หมวด: ${packName}\nคำลับ: "${word}"\nคำใบ้ที่มีแล้ว: ${prevClues}\nขอ 1 ไอเดียคำใบ้สั้นๆ 2–4 คำ:`,
+      },
+    ],
+    { temperature: 0.9, maxTokens: 32, timeoutMs: 9000 }
+  );
+
+  const cleaned = sanitizeClue(llmReply, word);
+  if (cleaned) return cleaned;
+
+  return pickSmartFallbackClue({ isMrWhite: false, isImposter: false, packName, cluesSoFar });
+}
+
 module.exports = {
   BOT_PERSONAS,
   isAiConfigured,
@@ -590,4 +616,5 @@ module.exports = {
   generateThemeWordPairs,
   generateGmCommentary,
   generateBotChatReply,
+  generatePrivateHint,
 };
