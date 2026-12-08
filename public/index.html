@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20" />
+  <link rel="stylesheet" href="/styles.css?v=21" />
 </head>
 <body>
   <canvas id="confetti-canvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
@@ -26,20 +26,20 @@
     <section id="screen-home" class="screen active">
       <header class="hero">
         <div class="hero-top-row">
-          <div id="hero-badge" class="hero-badge">🇹🇭 Thai Pop-Art Party Game</div>
+          <div id="hero-badge" class="hero-badge">🌍 Global Party Word Game</div>
           <select id="select-ui-lang" class="lang-select" aria-label="Language">
+            <option value="en" selected>🇺🇸 EN</option>
             <option value="th">🇹🇭 ไทย</option>
-            <option value="en">🇺🇸 EN</option>
             <option value="ja">🇯🇵 日本語</option>
             <option value="ko">🇰🇷 한국어</option>
             <option value="zh">🇹🇼 中文</option>
           </select>
         </div>
         <div class="hero-mascot-wrap">
-          <img src="/mascot-hero.png" alt="ใครเนียน? มาสคอตสายลับ" class="hero-mascot" />
+          <img src="/mascot-hero.png" alt="Who's Sus? Spy Mascot" class="hero-mascot" />
         </div>
-        <h1 id="hero-title" class="hero-title">ใครเนียน<span>?</span></h1>
-        <p id="hero-sub" class="hero-sub">เกมจับสายลับคำลับบริบทไทย — เล่นคนเดียวกับบอท AI หรือชวนเพื่อนเล่นออนไลน์ก็ได้!</p>
+        <h1 id="hero-title" class="hero-title">Who’s Sus<span>?</span></h1>
+        <p id="hero-sub" class="hero-sub">Social deduction word game — Play solo with AI bots or invite friends online anywhere!</p>
         <div id="live-stats-bar" class="live-stats-bar">
           <span>🟢 <span id="lbl-stat-online">ออนไลน์</span> <strong id="stat-online">0</strong> <span id="lbl-stat-punit">คน</span></span>
           <span>·</span>
@@ -477,7 +477,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/i18n.js?v=20"></script>
-  <script src="/app.js?v=20"></script>
+  <script src="/i18n.js?v=21"></script>
+  <script src="/app.js?v=21"></script>
 </body>
 </html>

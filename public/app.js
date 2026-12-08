@@ -38,8 +38,7 @@ function rememberPairKey(key) {
 function detectInitialLang() {
   const saved = localStorage.getItem('ti_lang');
   if (saved && window.I18N_DATA?.[saved]) return saved;
-  const nav = (navigator.language || 'th').toLowerCase().split('-')[0];
-  return window.I18N_DATA?.[nav] ? nav : 'th';
+  return 'en';
 }
 
 const state = {
@@ -68,7 +67,7 @@ function t(key) {
 
 function getActiveSpeechLang() {
   const roomLang = state.room?.settings?.lang || state.lang;
-  return window.I18N_DATA?.[roomLang]?.speechLang || 'th-TH';
+  return window.I18N_DATA?.[roomLang]?.speechLang || 'en-US';
 }
 
 // ==========================================
@@ -1348,7 +1347,7 @@ function renderLobby(room) {
   $('#check-imposter-first').disabled = !isHost;
 
   if ($('#select-room-lang')) {
-    $('#select-room-lang').value = room.settings.lang || 'th';
+    $('#select-room-lang').value = room.settings.lang || 'en';
     $('#select-room-lang').disabled = !isHost;
   }
   if (room.settings.lang && room.settings.lang !== state.packsLang) {

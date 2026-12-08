@@ -636,7 +636,7 @@ io.on('connection', (socket) => {
       word: null,
       eliminated: false,
     };
-    const room = createRoomObject(rooms, player, lang || 'th');
+    const room = createRoomObject(rooms, player, lang || 'en');
     rooms.set(room.code, room);
     globalStats.totalRoomsCreated += 1;
     globalStats.totalPlayersJoined += 1;

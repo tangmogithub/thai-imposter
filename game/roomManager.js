@@ -24,7 +24,7 @@ function generateRoomCode(existingRooms) {
   return existingRooms.has(code) ? generateRoomCode(existingRooms) : code;
 }
 
-function createRoomObject(existingRooms, hostPlayer, initialLang = 'th') {
+function createRoomObject(existingRooms, hostPlayer, initialLang = 'en') {
   const code = generateRoomCode(existingRooms);
   const lang = normalizeLang(initialLang);
   const packs = getPacksForLang(lang);

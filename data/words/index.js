@@ -19,12 +19,12 @@ const PACKS_BY_LANG = {
 const SUPPORTED_LANGS = ['th', 'en', 'ja', 'ko', 'zh'];
 
 function normalizeLang(lang) {
-  const code = String(lang || 'th').toLowerCase().split('-')[0];
-  return SUPPORTED_LANGS.includes(code) ? code : 'th';
+  const code = String(lang || 'en').toLowerCase().split('-')[0];
+  return SUPPORTED_LANGS.includes(code) ? code : 'en';
 }
 
 function getPacksForLang(lang) {
-  return PACKS_BY_LANG[normalizeLang(lang)] || PACKS_BY_LANG.th;
+  return PACKS_BY_LANG[normalizeLang(lang)] || PACKS_BY_LANG.en;
 }
 
 function getPackSummariesForLang(lang) {
