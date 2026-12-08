@@ -1,7 +1,7 @@
 /**
- * Word pair selection with cross-device anti-repeat history.
+ * Multi-language word pair selection with cross-device anti-repeat history.
  */
-const { WORD_PACKS } = require('../data/words');
+const { getPacksForLang, normalizeLang } = require('../data/words/index');
 
 function mergeDeviceSeenKeys(room, seenPairKeys) {
   if (!Array.isArray(seenPairKeys)) return;
@@ -17,18 +17,19 @@ function mergeDeviceSeenKeys(room, seenPairKeys) {
 }
 
 function pickWordPair(room) {
+  const lang = normalizeLang(room.settings.lang);
+  const langPacks = getPacksForLang(lang);
   let pool = [];
 
   if (!room.settings.useCustomOnly) {
-    const packIds = room.settings.selectedPacks.length
-      ? room.settings.selectedPacks
-      : Object.keys(WORD_PACKS);
+    const validSelected = (room.settings.selectedPacks || []).filter((id) => Boolean(langPacks[id]));
+    const packIds = validSelected.length ? validSelected : Object.keys(langPacks);
     for (const packId of packIds) {
-      const pack = WORD_PACKS[packId];
+      const pack = langPacks[packId];
       if (!pack) continue;
       for (const [wA, wB] of pack.pairs) {
         pool.push({
-          key: `${packId}:${wA}|${wB}`,
+          key: `${lang}:${packId}:${wA}|${wB}`,
           wordA: wA,
           wordB: wB,
           packName: pack.name,
@@ -43,19 +44,19 @@ function pickWordPair(room) {
       key: `custom:${cp.id}`,
       wordA: cp.wordA,
       wordB: cp.wordB,
-      packName: cp.theme ? `AI ธีม: ${cp.theme}` : 'คำศัพท์ Custom ในห้อง',
+      packName: cp.theme ? `✨ ${cp.theme}` : '✨ Custom',
       packEmoji: '✨',
     });
   }
 
   if (pool.length === 0) {
-    const food = WORD_PACKS.food;
-    pool = food.pairs.map(([wA, wB]) => ({
-      key: `food:${wA}|${wB}`,
+    const firstPack = Object.values(langPacks)[0];
+    pool = firstPack.pairs.map(([wA, wB]) => ({
+      key: `${lang}:${firstPack.id}:${wA}|${wB}`,
       wordA: wA,
       wordB: wB,
-      packName: food.name,
-      packEmoji: food.emoji,
+      packName: firstPack.name,
+      packEmoji: firstPack.emoji,
     }));
   }
 

@@ -5,9 +5,15 @@ const os = require('os');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
-const { WORD_PACKS, getPackSummaries } = require('./data/words');
+const {
+  getPacksForLang,
+  getPackSummariesForLang,
+  normalizeLang,
+} = require('./data/words/index');
+const { generatePromptPayPayload } = require('./services/promptpay');
 const {
   BOT_PERSONAS,
+  getBotDisplayName,
   isAiConfigured,
   getAiStatus,
   generateBotClue,
@@ -78,7 +84,42 @@ function getLiveStats() {
   };
 }
 
-app.get('/api/packs', (_req, res) => res.json(getPackSummaries()));
+app.get('/api/packs', (req, res) => {
+  const lang = normalizeLang(req.query.lang);
+  res.json(getPackSummariesForLang(lang));
+});
+
+app.get('/api/donate-config', (_req, res) => {
+  const promptPayId = (process.env.DONATE_PROMPTPAY_ID || '').trim();
+  const promptPayName = (process.env.DONATE_PROMPTPAY_NAME || 'Thai Imposter Dev').trim();
+  const kofiUrl = (process.env.DONATE_KOFI_URL || '').trim();
+  const bmcUrl = (process.env.DONATE_BMC_URL || '').trim();
+  res.json({
+    promptPayConfigured: Boolean(generatePromptPayPayload(promptPayId)),
+    promptPayName,
+    kofiUrl: kofiUrl || null,
+    bmcUrl: bmcUrl || null,
+  });
+});
+
+app.get('/api/donate-qr', async (req, res) => {
+  const promptPayId = (process.env.DONATE_PROMPTPAY_ID || '').trim();
+  const amount = Number(req.query.amount || 0);
+  const payload = generatePromptPayPayload(promptPayId, amount);
+  if (!payload) {
+    return res.status(404).json({ error: 'PromptPay not configured' });
+  }
+  try {
+    const dataUrl = await QRCode.toDataURL(payload, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#1a163a', light: '#ffffff' },
+    });
+    res.json({ dataUrl, amount: amount > 0 ? amount : null });
+  } catch (_) {
+    res.status(500).json({ error: 'QR generation failed' });
+  }
+});
 
 app.get('/api/stats', (_req, res) => res.json(getLiveStats()));
 
@@ -158,12 +199,12 @@ function findPlayerRoom(socketId) {
 }
 
 async function triggerGmCommentary(room, eventType, context) {
-  const line = await generateGmCommentary({ eventType, context });
+  const line = await generateGmCommentary({ eventType, context, lang: room.settings.lang });
   if (!rooms.has(room.code)) return;
   pushChat(room, {
     type: 'gm',
     playerId: 'gm',
-    name: '🎙️ พิธีกร AI',
+    name: '🎙️ AI GM',
     avatar: '🎙️',
     isBot: true,
     text: line,
@@ -195,8 +236,9 @@ async function runBotSpeakingTurn(room, bot, roundSnap, subRoundSnap, idxSnap) {
     word: bot.word,
     isMrWhite: bot.role === 'mrwhite',
     isImposter: bot.role === 'imposter',
-    packName: room.currentPair?.packName || 'ทั่วไป',
+    packName: room.currentPair?.packName || 'General',
     cluesSoFar: room.clues,
+    lang: room.settings.lang,
   });
   if (!isStillValid()) {
     if (room.botThinkingId === bot.id) room.botThinkingId = null;
@@ -237,8 +279,9 @@ async function runSimpleModeBotClues(room, roundSnap) {
       word: bot.word,
       isMrWhite: bot.role === 'mrwhite',
       isImposter: bot.role === 'imposter',
-      packName: room.currentPair?.packName || 'ทั่วไป',
+      packName: room.currentPair?.packName || 'General',
       cluesSoFar: room.clues,
+      lang: room.settings.lang,
     });
     if (!rooms.has(room.code) || room.phase !== 'simple_play' || room.roundNumber !== roundSnap) return;
 
@@ -278,6 +321,7 @@ async function runBotsVoting(room, roundSnap, subRoundSnap) {
       isMrWhite: bot.role === 'mrwhite',
       alivePlayers,
       cluesSoFar: room.clues,
+      lang: room.settings.lang,
     });
     if (!decision || !isValid()) return;
 
@@ -314,8 +358,9 @@ async function runBotMrWhiteGuess(room, bot, roundSnap) {
   }
   const guess = await generateMrWhiteGuess({
     bot,
-    packName: room.currentPair?.packName || 'ทั่วไป',
+    packName: room.currentPair?.packName || 'General',
     cluesSoFar: room.clues,
+    lang: room.settings.lang,
   });
   if (
     !rooms.has(room.code) ||
@@ -575,7 +620,7 @@ function startNewRound(room) {
 // Socket.IO Event Handlers
 // ==========================================
 io.on('connection', (socket) => {
-  socket.on('create_room', ({ sessionId, name, avatar, seenPairKeys }, cb = () => {}) => {
+  socket.on('create_room', ({ sessionId, name, avatar, seenPairKeys, lang }, cb = () => {}) => {
     const cleanName = String(name || '').trim().slice(0, 18);
     if (!cleanName) return cb({ error: 'กรุณาใส่ชื่อเล่นก่อนนะครับ' });
 
@@ -591,7 +636,7 @@ io.on('connection', (socket) => {
       word: null,
       eliminated: false,
     };
-    const room = createRoomObject(rooms, player);
+    const room = createRoomObject(rooms, player, lang || 'th');
     rooms.set(room.code, room);
     globalStats.totalRoomsCreated += 1;
     globalStats.totalPlayersJoined += 1;
@@ -698,8 +743,24 @@ io.on('connection', (socket) => {
     const found = findPlayerRoom(socket.id);
     if (!found || found.player.id !== found.room.hostId) return cb({ error: 'เฉพาะหัวหน้าห้องเท่านั้นที่ตั้งค่าได้' });
     const s = found.room.settings;
+    if (patch.lang) {
+      const nextLang = normalizeLang(patch.lang);
+      if (nextLang !== s.lang) {
+        s.lang = nextLang;
+        const langPacks = getPacksForLang(nextLang);
+        s.selectedPacks = Object.keys(langPacks);
+        // Update existing AI bot display names to match room language
+        for (const p of found.room.players) {
+          if (p.isBot) {
+            const persona = BOT_PERSONAS.find((b) => b.id === p.id);
+            if (persona) p.name = getBotDisplayName(persona, nextLang);
+          }
+        }
+      }
+    }
+    const activeLangPacks = getPacksForLang(s.lang);
     if (patch.mode === 'simple' || patch.mode === 'full') s.mode = patch.mode;
-    if (Array.isArray(patch.selectedPacks)) s.selectedPacks = patch.selectedPacks.filter((id) => Boolean(WORD_PACKS[id]));
+    if (Array.isArray(patch.selectedPacks)) s.selectedPacks = patch.selectedPacks.filter((id) => Boolean(activeLangPacks[id]));
     if (typeof patch.useCustomOnly === 'boolean') s.useCustomOnly = patch.useCustomOnly;
     if (typeof patch.imposterCount === 'number') s.imposterCount = Math.max(0, Math.min(4, Math.floor(patch.imposterCount)));
     if (typeof patch.mrWhiteCount === 'number') s.mrWhiteCount = Math.max(0, Math.min(3, Math.floor(patch.mrWhiteCount)));
@@ -729,7 +790,7 @@ io.on('connection', (socket) => {
   socket.on('generate_ai_pack', async ({ theme }, cb = () => {}) => {
     const found = findPlayerRoom(socket.id);
     if (!found) return cb({ error: 'ไม่พบห้อง' });
-    const result = await generateThemeWordPairs({ theme, count: 5 });
+    const result = await generateThemeWordPairs({ theme, count: 5, lang: found.room.settings.lang });
     if (result.error) return cb(result);
     for (const pair of result.pairs) {
       found.room.customPairs.push({
@@ -865,6 +926,7 @@ io.on('connection', (socket) => {
           isMrWhite: responder.role === 'mrwhite',
           isImposter: responder.role === 'imposter',
           recentChat: room.chat,
+          lang: room.settings.lang,
         });
         if (!rooms.has(roomCode) || !reply) return;
         pushChat(room, {
@@ -934,8 +996,9 @@ io.on('connection', (socket) => {
     room.hintsUsed.add(player.id);
     const hint = await generatePrivateHint({
       word: player.word,
-      packName: room.currentPair?.packName || 'ทั่วไป',
+      packName: room.currentPair?.packName || 'General',
       cluesSoFar: room.clues,
+      lang: room.settings.lang,
     });
     cb({ ok: true, hint });
   });

@@ -1888,3 +1888,125 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
     padding: 18px 16px;
   }
 }
+
+/* ==================== v20: MULTI-LANG, BEGINNER GUIDE & DONATE ==================== */
+.hero-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.hero-top-row .hero-badge {
+  margin-bottom: 0;
+}
+
+.lang-select {
+  font-family: 'Prompt', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffffff;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 4px 10px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.beginner-card {
+  background: linear-gradient(135deg, #f5f3ff 0%, #fffbeb 100%);
+}
+
+.beginner-title {
+  font-family: 'Kanit', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+
+.beginner-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.b-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 9px 11px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.b-icon {
+  font-size: 1.45rem;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.b-desc {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.donate-home-row {
+  margin-top: 12px;
+}
+
+.donate-aftergame-box {
+  margin-top: 12px;
+  background: #fff1f2;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px;
+  text-align: center;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.donate-aftergame-text {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.donate-section {
+  background: #f8fafc;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.donate-sec-title {
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.donate-amounts {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.donate-demo-note {
+  background: #fef3c7;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 0.8rem;
+  color: var(--ink);
+}

@@ -35,20 +35,41 @@ function rememberPairKey(key) {
   } catch (_) {}
 }
 
+function detectInitialLang() {
+  const saved = localStorage.getItem('ti_lang');
+  if (saved && window.I18N_DATA?.[saved]) return saved;
+  const nav = (navigator.language || 'th').toLowerCase().split('-')[0];
+  return window.I18N_DATA?.[nav] ? nav : 'th';
+}
+
 const state = {
   sessionId: getSessionId(),
+  lang: detectInitialLang(),
   name: localStorage.getItem('ti_name') || '',
   avatar: localStorage.getItem('ti_avatar') || AVATARS[0],
   soundEnabled: localStorage.getItem('ti_sound') !== 'off',
-  bgmEnabled: false, // user-activated toggle so it respects mobile autoplay policy
+  bgmEnabled: false,
   ttsEnabled: localStorage.getItem('ti_tts') !== 'off',
   packs: [],
+  packsLang: null,
   room: null,
   lastPhase: null,
   lastSpeakerId: null,
   timerInterval: null,
-  replyTo: null, // { id, playerId, name, text }
+  replyTo: null,
+  lastPenalty: null,
+  donateConfig: null,
 };
+
+function t(key) {
+  const dict = window.I18N_DATA?.[state.lang] || window.I18N_DATA?.th || {};
+  return dict[key] ?? window.I18N_DATA?.th?.[key] ?? key;
+}
+
+function getActiveSpeechLang() {
+  const roomLang = state.room?.settings?.lang || state.lang;
+  return window.I18N_DATA?.[roomLang]?.speechLang || 'th-TH';
+}
 
 // ==========================================
 // Web Audio: Sound FX + Procedural Party BGM
@@ -279,14 +300,16 @@ function processTtsQueue() {
       return processTtsQueue();
     }
     const utter = new SpeechSynthesisUtterance(cleanText);
-    utter.lang = 'th-TH';
+    const speechLang = getActiveSpeechLang();
+    utter.lang = speechLang;
     const profile = getVoiceProfile(next.speakerKey);
     utter.pitch = profile.pitch;
     utter.rate = profile.rate;
 
     const voices = window.speechSynthesis.getVoices();
-    const thaiVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('th'));
-    if (thaiVoice) utter.voice = thaiVoice;
+    const langPrefix = speechLang.split('-')[0].toLowerCase();
+    const matchedVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
+    if (matchedVoice) utter.voice = matchedVoice;
 
     // Safety timeout in case mobile speechSynthesis misses onend
     const safetyTimer = setTimeout(() => {
@@ -343,7 +366,7 @@ function startVoiceInput(inputEl, micBtn) {
   }
 
   const rec = new SR();
-  rec.lang = 'th-TH';
+  rec.lang = getActiveSpeechLang();
   rec.interimResults = false;
   rec.maxAlternatives = 1;
   activeRecognition = rec;
@@ -473,15 +496,60 @@ function roleLabelThai(role) {
   return '🏡 ชาวบ้าน';
 }
 
-const BARKER_LINES = [
-  'เร่เข้ามาจ้าา! เกม "ใครเนียน?" รวมคำศัพท์ไทยแท้ ขนมจีน-น้ำเงี้ยว เล่นคนเดียวกับบอท AI หรือชวนเพื่อนมาจับโป๊ะก็ได้ ฟรีไม่มีโฆษณา!',
-  'เหงาอยู่คนเดียวก็เล่นได้นะ! กดปุ่มเหลืองข้างล่าง เดี๋ยวป้าแจ๋วกับพี่หมู AI ไปปั่นเป็นเพื่อนถึงที่เลยจ้า!',
-  'ใครปากแข็ง ใครเนียนเก่ง มาวัดกันเลย! โหวตถูกและไวสุดรับไปเลย 3 แต้มเต็ม โหวตผิดอดแต้มนะจ๊ะ!',
-  'มีทั้งโหมด Simple แจกคำด่วนไม่ต้องมีคนอดเล่น และโหมด Full Game จับเวลา โหวต พิมพ์แซวเถียงกับบอทได้ด้วยนะ!',
-  'อยากเล่นคำศัพท์เฉพาะกลุ่มเพื่อนหรือให้ AI คิดธีมสดๆ ก็จัดได้หมด กดสร้างห้องแล้วส่ง QR ให้เพื่อนสแกนเลย!',
-];
+function applyUiLanguage(lang) {
+  if (!window.I18N_DATA?.[lang]) lang = 'th';
+  state.lang = lang;
+  localStorage.setItem('ti_lang', lang);
 
-let barkerIdx = Math.floor(Math.random() * BARKER_LINES.length);
+  const setText = (sel, val) => {
+    const el = $(sel);
+    if (el && val !== undefined) el.textContent = val;
+  };
+  const setPlaceholder = (sel, val) => {
+    const el = $(sel);
+    if (el && val !== undefined) el.placeholder = val;
+  };
+
+  if ($('#select-ui-lang')) $('#select-ui-lang').value = lang;
+  setText('#hero-badge', t('badge'));
+  const titleEl = $('#hero-title');
+  if (titleEl) titleEl.innerHTML = `${escapeHtml(t('titleMain'))}<span>?</span>`;
+  setText('#hero-sub', t('heroSub'));
+  setText('#lbl-stat-online', t('statOnline'));
+  setText('#lbl-stat-punit', t('statPlayersUnit'));
+  setText('#lbl-stat-rounds', t('statRounds'));
+  setText('#lbl-stat-runit', t('statRoundsUnit'));
+  setText('#lbl-stat-score', t('statMyScore'));
+  setText('#lbl-pick-avatar', t('pickAvatar'));
+  setText('#lbl-nickname', t('nicknameLabel'));
+  setPlaceholder('#input-name', t('nicknamePlaceholder'));
+  setText('#btn-create-room', t('btnCreate'));
+  setText('#btn-play-solo', t('btnSolo'));
+  setText('#btn-practice-mode', t('btnPractice'));
+  setText('#lbl-divider-join', t('dividerJoin'));
+  setPlaceholder('#input-room-code', t('codePlaceholder'));
+  setText('#btn-join-room', t('btnJoin'));
+  setText('#lbl-beginner-title', t('beginnerTitle'));
+  setText('#lbl-step1-t', t('step1Title'));
+  setText('#lbl-step1-d', t('step1Desc'));
+  setText('#lbl-step2-t', t('step2Title'));
+  setText('#lbl-step2-d', t('step2Desc'));
+  setText('#lbl-step3-t', t('step3Title'));
+  setText('#lbl-step3-d', t('step3Desc'));
+  setText('#btn-open-donate', t('btnDonateOpen'));
+  setText('#donate-modal-title', t('donateTitle'));
+  setText('#donate-modal-sub', t('donateSub'));
+  setText('#lbl-donate-pp', t('donatePromptPayTitle'));
+  setText('#lbl-donate-global', t('donateGlobalTitle'));
+  setText('#btn-close-donate', t('donateClose'));
+  setText('#lbl-room-lang', t('lobbyLangLabel'));
+
+  barkerIdx = 0;
+  const barkerLines = t('barkerLines');
+  if (Array.isArray(barkerLines) && barkerLines[0] && $('#barker-text')) {
+    $('#barker-text').textContent = barkerLines[0];
+  }
+}
 
 function initBarker() {
   const textEl = $('#barker-text');
@@ -490,7 +558,9 @@ function initBarker() {
   if (!textEl) return;
 
   const showLine = (speak = false) => {
-    const line = BARKER_LINES[barkerIdx % BARKER_LINES.length];
+    const lines = t('barkerLines');
+    const arr = Array.isArray(lines) && lines.length ? lines : ['Welcome!'];
+    const line = arr[barkerIdx % arr.length];
     textEl.textContent = line;
     if (speak) speakThai(line, 'gm', true);
   };
@@ -504,7 +574,9 @@ function initBarker() {
 
   nextBtn?.addEventListener('click', () => {
     playSound('pop');
-    barkerIdx = (barkerIdx + 1) % BARKER_LINES.length;
+    const lines = t('barkerLines');
+    const len = Array.isArray(lines) && lines.length ? lines.length : 1;
+    barkerIdx = (barkerIdx + 1) % len;
     showLine(true);
   });
 }
@@ -515,6 +587,13 @@ function initBarker() {
 function initHome() {
   const picker = $('#avatar-picker');
   initBarker();
+  applyUiLanguage(state.lang);
+
+  $('#select-ui-lang')?.addEventListener('change', (e) => {
+    playSound('pop');
+    applyUiLanguage(e.target.value);
+    loadPacks(state.lang);
+  });
   picker.innerHTML = AVATARS.map(
     (av) =>
       `<button type="button" class="avatar-btn ${av === state.avatar ? 'selected' : ''}" data-avatar="${av}">${av}</button>`
@@ -570,7 +649,7 @@ function initHome() {
     playSound('pop');
     socket.emit(
       'create_room',
-      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys() },
+      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys(), lang: state.lang },
       (res) => {
         if (res.error) return showToast(res.error);
         saveRoomUrl(res.code);
@@ -580,19 +659,41 @@ function initHome() {
 
   // 1-Tap Solo Mode with AI Bots!
   $('#btn-play-solo')?.addEventListener('click', () => {
-    const name = $('#input-name').value.trim() || 'ผู้เล่น 1';
+    const name = $('#input-name').value.trim() || 'Player 1';
     state.name = name;
     $('#input-name').value = name;
     localStorage.setItem('ti_name', name);
     playSound('pop');
     socket.emit(
       'create_room',
-      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys() },
+      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys(), lang: state.lang },
       (res) => {
         if (res.error) return showToast(res.error);
         saveRoomUrl(res.code);
         socket.emit('fill_bots', {}, (fillRes) => {
           if (fillRes.ok) showToast('🤖 เติมบอท AI ครบ 4 คนแล้ว! เลือกหมวดแล้วกดเริ่มเกมได้เลย');
+        });
+      }
+    );
+  });
+
+  // 1-Min Beginner Practice Mode (Solo + 3 bots + instant deal!)
+  $('#btn-practice-mode')?.addEventListener('click', () => {
+    const name = $('#input-name').value.trim() || 'Newbie';
+    state.name = name;
+    $('#input-name').value = name;
+    localStorage.setItem('ti_name', name);
+    playSound('deal');
+    socket.emit(
+      'create_room',
+      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys(), lang: state.lang },
+      (res) => {
+        if (res.error) return showToast(res.error);
+        saveRoomUrl(res.code);
+        socket.emit('fill_bots', {}, () => {
+          socket.emit('start_game', {}, (stRes) => {
+            if (stRes?.ok) showToast('🎓 โหมดฝึกซ้อมเริ่มแล้ว! กดค้างที่การ์ดเพื่อดูคำลับเลย');
+          });
         });
       }
     );
@@ -643,13 +744,66 @@ function clearRoomUrl() {
   window.history.replaceState({}, '', url.toString());
 }
 
-async function loadPacks() {
+async function loadPacks(lang = state.lang) {
   try {
-    const res = await fetch('/api/packs');
+    const res = await fetch(`/api/packs?lang=${encodeURIComponent(lang)}`);
     state.packs = await res.json();
+    state.packsLang = lang;
   } catch (_) {
     state.packs = [];
   }
+}
+
+async function openDonateModal() {
+  const modal = $('#modal-donate');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  playSound('pop');
+
+  if (!state.donateConfig) {
+    try {
+      state.donateConfig = await (await fetch('/api/donate-config')).json();
+    } catch (_) {
+      state.donateConfig = {};
+    }
+  }
+  const cfg = state.donateConfig || {};
+  const ppBox = $('#donate-promptpay-box');
+  const glBox = $('#donate-global-box');
+  const unconf = $('#donate-unconfigured');
+
+  ppBox.classList.toggle('hidden', !cfg.promptPayConfigured);
+  if (cfg.promptPayConfigured) {
+    $('#donate-pp-name').textContent = cfg.promptPayName || '';
+    loadPromptPayQr(50);
+  }
+
+  const hasGlobal = Boolean(cfg.kofiUrl || cfg.bmcUrl);
+  glBox.classList.toggle('hidden', !hasGlobal);
+  if (cfg.kofiUrl) {
+    $('#link-kofi').href = cfg.kofiUrl;
+    $('#link-kofi').classList.remove('hidden');
+  }
+  if (cfg.bmcUrl) {
+    $('#link-bmc').href = cfg.bmcUrl;
+    $('#link-bmc').classList.remove('hidden');
+  }
+
+  if (!cfg.promptPayConfigured && !hasGlobal) {
+    unconf.textContent = t('donateDemoNote');
+    unconf.classList.remove('hidden');
+  } else {
+    unconf.classList.add('hidden');
+  }
+}
+
+async function loadPromptPayQr(amount) {
+  try {
+    const res = await fetch(`/api/donate-qr?amount=${encodeURIComponent(amount || 0)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.dataUrl) $('#donate-pp-qr').src = data.dataUrl;
+  } catch (_) {}
 }
 
 function getMyStats() {
@@ -829,6 +983,22 @@ function initLobbyEvents() {
       const current = state.room.settings[key] || 0;
       playSound('pop');
       socket.emit('update_settings', { [key]: Math.max(0, current + delta) });
+    });
+  });
+
+  $('#select-room-lang')?.addEventListener('change', (e) => {
+    if (!state.room?.me?.isHost) return;
+    playSound('pop');
+    socket.emit('update_settings', { lang: e.target.value });
+  });
+
+  $('#btn-open-donate')?.addEventListener('click', openDonateModal);
+  $('#btn-close-donate')?.addEventListener('click', () => $('#modal-donate')?.classList.add('hidden'));
+  $('#donate-modal-backdrop')?.addEventListener('click', () => $('#modal-donate')?.classList.add('hidden'));
+  $$('.pp-amt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playSound('pop');
+      loadPromptPayQr(Number(btn.dataset.amt || 0));
     });
   });
 
@@ -1176,6 +1346,16 @@ function renderLobby(room) {
   $('#select-turn-seconds').disabled = !isHost;
   $('#check-imposter-first').checked = Boolean(room.settings.allowImposterFirst);
   $('#check-imposter-first').disabled = !isHost;
+
+  if ($('#select-room-lang')) {
+    $('#select-room-lang').value = room.settings.lang || 'th';
+    $('#select-room-lang').disabled = !isHost;
+  }
+  if (room.settings.lang && room.settings.lang !== state.packsLang) {
+    loadPacks(room.settings.lang).then(() => {
+      if (state.room?.phase === 'lobby') renderLobby(state.room);
+    });
+  }
 
   const selectedSet = new Set(room.settings.selectedPacks);
   $('#packs-grid').innerHTML = state.packs
@@ -1883,6 +2063,10 @@ function renderGameOver(panel, room, isHost) {
       <div class="action-stack">
         <button id="btn-share-card" class="btn btn-mint btn-block">📸 เซฟรูปสรุปผลแชร์เพื่อน</button>
       </div>
+      <div class="donate-aftergame-box">
+        <div class="donate-aftergame-text">${escapeHtml(t('afterGameTipText'))}</div>
+        <button id="btn-aftergame-donate" type="button" class="btn btn-sm btn-yellow">${escapeHtml(t('btnDonateOpen'))}</button>
+      </div>
       <div id="penalty-slot"></div>
 
       ${
@@ -1903,6 +2087,7 @@ function renderGameOver(panel, room, isHost) {
     playSound('pop');
     downloadResultCard(room);
   });
+  $('#btn-aftergame-donate')?.addEventListener('click', openDonateModal);
   $('#btn-spin-penalty')?.addEventListener('click', () => {
     playSound('pop');
     socket.emit('spin_penalty', {}, (res) => {

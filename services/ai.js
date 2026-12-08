@@ -1,136 +1,45 @@
 /**
- * AI Engine for "ใครเนียน?" (Thai Imposter)
- * Supports any OpenAI-compatible endpoint (including 9router via OPENAI_BASE_URL / OPENAI_API_KEY / OPENAI_MODEL)
- * with a smart word-aware Thai fallback engine when the LLM is unavailable (e.g., 503 / no key).
+ * Multi-Language AI Engine for "ใครเนียน?" (Thai Imposter / Who is the Spy?)
+ * Supports th, en, ja, ko, zh via OpenAI-compatible 9router endpoint + localized fallbacks.
  */
 
 const BOT_PERSONAS = [
-  {
-    id: 'bot_pa_jaew',
-    name: 'ป้าแจ๋ว AI',
-    avatar: '👵',
-    style: 'ป้าข้างบ้านช่างสังเกต พูดจาเป็นกันเอง ชอบจับผิดและวิเคราะห์ละเอียด ลงท้ายด้วยคำว่า "จ้า" หรือ "นะลูก"',
-  },
-  {
-    id: 'bot_p_moo',
-    name: 'พี่หมู AI',
-    avatar: '🐷',
-    style: 'รุ่นพี่สายปั่น ขี้เล่น กวนๆ ชอบแกล้งสงสัยคนอื่น พูดสั้นๆ กระชับ ใช้คำว่า "ครับ" หรือ "ว่ะ"',
-  },
-  {
-    id: 'bot_nong_jam',
-    name: 'น้องเจม AI',
-    avatar: '🦊',
-    style: 'วัยรุ่นสายชิล พูดจาน่ารัก ทันสมัย ใช้ภาษาพูดคนไทยรุ่นใหม่ ไม่เป็นทางการ',
-  },
-  {
-    id: 'bot_boss',
-    name: 'บอส AI',
-    avatar: '🕶️',
-    style: 'สายนิ่งสุขุม พูดน้อยแต่คม ใบ้แบบมีชั้นเชิง ชอบเก็บอาการ',
-  },
-  {
-    id: 'bot_mint',
-    name: 'น้องมิ้น AI',
-    avatar: '🐰',
-    style: 'สายเมาท์มอย อารมณ์ดี ชอบเปรียบเทียบกับชีวิตประจำวันในไทย',
-  },
-  {
-    id: 'bot_p_win',
-    name: 'พี่วินปากซอย AI',
-    avatar: '🏍️',
-    style: 'พี่วินมอไซค์รู้ทุกเรื่องในซอย พูดไว ตรงไปตรงมา กันเอง ใช้คำว่า "พี่น้อง" หรือ "จัดไป"',
-  },
-  {
-    id: 'bot_mae_mor',
-    name: 'แม่หมอแก้ว AI',
-    avatar: '🔮',
-    style: 'หมอดูสายมู ชอบทักดวง จับพิรุธด้วยเซนส์ ใช้คำว่า "ไพ่ฟ้อง" หรือ "ดวงมันบอก"',
-  },
-  {
-    id: 'bot_lung_chang',
-    name: 'ลุงช้างพ่อครัว AI',
-    avatar: '👨‍🍳',
-    style: 'พ่อครัวร้านตามสั่งอารมณ์ดี เสียงดังฟังชัด ชอบเปรียบเทียบทุกอย่างกับเรื่องของกิน',
-  },
-  {
-    id: 'bot_je_nok',
-    name: 'เจ๊นกสายฝอ AI',
-    avatar: '💅',
-    style: 'เจ๊สายแฟชั่นจริตเริ่ด พูดไทยปนอังกฤษนิดๆ ใช้คำว่า "ซิส" "ปังมาก" หรือ "โป๊ะนะ"',
-  },
-  {
-    id: 'bot_dr_nop',
-    name: 'ดร.นพ AI',
-    avatar: '🎓',
-    style: 'นักวิชาการสายวิเคราะห์จริงจัง ใช้เหตุผลและตรรกะเป๊ะๆ พูดจาสุภาพ',
-  },
-  {
-    id: 'bot_joe_indie',
-    name: 'โจ้เด็กแนว AI',
-    avatar: '🎸',
-    style: 'หนุ่มอินดี้สายดนตรี ชิลๆ ติสท์นิดๆ พูดน้อยแต่มุมมองแปลกใหม่',
-  },
-  {
-    id: 'bot_coach_bird',
-    name: 'โค้ชเบิร์ด AI',
-    avatar: '🏋️',
-    style: 'เทรนเนอร์ฟิตเนสพลังล้น ชอบปลุกใจ คึกคัก ใช้คำว่า "ลุยเลย" หรือ "ฟิตจัด"',
-  },
-  {
-    id: 'bot_meaw',
-    name: 'น้องเหมียว AI',
-    avatar: '🐱',
-    style: 'สายมุ้งมิ้ง ขี้อ้อน อารมณ์ดี ชอบลงท้ายด้วยคำว่า "งับ" หรือ "เมี๊ยว"',
-  },
-  {
-    id: 'bot_sarawat',
-    name: 'สารวัตรเข้ม AI',
-    avatar: '🕵️',
-    style: 'ตำรวจสายสืบจริงจัง ชอบสอบสวนหาหลักฐาน จับพิรุธเก่ง พูดจาเด็ดขาด',
-  },
-  {
-    id: 'bot_gamer_ton',
-    name: 'เกมเมอร์ต้น AI',
-    avatar: '🎮',
-    style: 'เด็กติดเกมสายฮา ชอบใช้ศัพท์เกมเมอร์ เช่น "ตึงจัด" "แครี่" หรือ "เนียนเกิ๊น"',
-  },
-  {
-    id: 'bot_ta_somchai',
-    name: 'ตาสมชาย AI',
-    avatar: '🌾',
-    style: 'คุณตาใจดีอารมณ์ขัน พูดจาอบอุ่นแบบผู้ใหญ่ ชอบแซวหลานๆ',
-  },
-  {
-    id: 'bot_barista_pete',
-    name: 'บาริสต้าพีท AI',
-    avatar: '☕',
-    style: 'หนุ่มคาเฟ่สายละมุน สุภาพ พูดเพราะ ใจเย็น ค่อยๆ วิเคราะห์',
-  },
-  {
-    id: 'bot_nong_fah',
-    name: 'น้องฟ้าสายแดนซ์ AI',
-    avatar: '💃',
-    style: 'สาวสายปาร์ตี้ร่าเริง พลังงานเต็มร้อย ชอบหัวเราะและชวนคุยสนุกๆ',
-  },
-  {
-    id: 'bot_p_golf',
-    name: 'พี่กอล์ฟออฟฟิศ AI',
-    avatar: '💼',
-    style: 'มนุษย์เงินเดือนสายเหนื่อยแต่อารมณ์ขัน ชอบโยงเข้าเรื่องงาน เรื่องประชุม หรือวันจันทร์',
-  },
-  {
-    id: 'bot_godzilla',
-    name: 'ก๊อตซิลล่า AI',
-    avatar: '🦖',
-    style: 'สายโหดแต่ตลก พูดสั้นๆ ทรงพลัง ชอบขู่แบบน่ารักๆ',
-  },
+  { id: 'bot_pa_jaew', name: 'ป้าแจ๋ว AI', names: { en: 'Auntie Jaew AI', ja: 'ジェウおばちゃんAI', ko: '재우 이모 AI', zh: '阿嬌阿姨 AI' }, avatar: '👵', style: 'observant, friendly neighbor who analyzes clues carefully' },
+  { id: 'bot_p_moo', name: 'พี่หมู AI', names: { en: 'Bro Moo AI', ja: 'ムー兄さんAI', ko: '무 형 AI', zh: '豬哥 AI' }, avatar: '🐷', style: 'playful teaser who jokes around and suspects everyone' },
+  { id: 'bot_nong_jam', name: 'น้องเจม AI', names: { en: 'Jammy AI', ja: 'ジャムちゃんAI', ko: '잼민이 AI', zh: '小果醬 AI' }, avatar: '🦊', style: 'chill Gen-Z player using casual modern slang' },
+  { id: 'bot_boss', name: 'บอส AI', names: { en: 'Boss AI', ja: 'ボスAI', ko: '보스 AI', zh: '老闆 AI' }, avatar: '🕶️', style: 'cool, calm, poker-faced strategist' },
+  { id: 'bot_mint', name: 'น้องมิ้น AI', names: { en: 'Minty AI', ja: 'ミントAI', ko: '민트 AI', zh: '薄荷妹 AI' }, avatar: '🐰', style: 'cheerful chatterbox who compares clues to daily life' },
+  { id: 'bot_p_win', name: 'พี่วินปากซอย AI', names: { en: 'Rider Win AI', ja: 'バイカー兄AI', ko: '라이더 윈 AI', zh: '外送哥 AI' }, avatar: '🏍️', style: 'street-smart local rider who knows every spot in town' },
+  { id: 'bot_mae_mor', name: 'แม่หมอแก้ว AI', names: { en: 'Oracle Kaew AI', ja: '占い師ケオAI', ko: '타로 마스터 AI', zh: '占卜師 AI' }, avatar: '🔮', style: 'mystic fortune teller trusting intuition and vibes' },
+  { id: 'bot_lung_chang', name: 'ลุงช้างพ่อครัว AI', names: { en: 'Chef Chang AI', ja: 'チャン料理長AI', ko: '창 셰프 AI', zh: '阿昌大廚 AI' }, avatar: '👨‍🍳', style: 'loud cheerful street-food chef' },
+  { id: 'bot_je_nok', name: 'เจ๊นกสายฝอ AI', names: { en: 'Diva Nok AI', ja: 'ディーバノックAI', ko: '디바 녹 AI', zh: '時尚姐 AI' }, avatar: '💅', style: 'dramatic fashionista with sharp eyes for bluffers' },
+  { id: 'bot_dr_nop', name: 'ดร.นพ AI', names: { en: 'Dr. Nop AI', ja: 'ノップ博士AI', ko: '놉 박사 AI', zh: '諾博士 AI' }, avatar: '🎓', style: 'logical professor who deduces step by step' },
+  { id: 'bot_joe_indie', name: 'โจ้เด็กแนว AI', names: { en: 'Indie Joe AI', ja: 'インディージョーAI', ko: '인디 조 AI', zh: '文青喬 AI' }, avatar: '🎸', style: 'chill indie musician with quirky perspectives' },
+  { id: 'bot_coach_bird', name: 'โค้ชเบิร์ด AI', names: { en: 'Coach Bird AI', ja: 'バードコーチAI', ko: '버드 코치 AI', zh: '鳥哥教練 AI' }, avatar: '🏋️', style: 'high-energy fitness coach' },
+  { id: 'bot_meaw', name: 'น้องเหมียว AI', names: { en: 'Kitty Meow AI', ja: 'にゃんこAI', ko: '냐옹이 AI', zh: '小喵喵 AI' }, avatar: '🐱', style: 'cute playful cat-lover' },
+  { id: 'bot_sarawat', name: 'สารวัตรเข้ม AI', names: { en: 'Inspector Khem AI', ja: 'ケム警部AI', ko: '켐 형사 AI', zh: '阿嚴警官 AI' }, avatar: '🕵️', style: 'strict detective interrogating suspects' },
+  { id: 'bot_gamer_ton', name: 'เกมเมอร์ต้น AI', names: { en: 'Gamer Ton AI', ja: 'ゲーマートンAI', ko: '게이머 톤 AI', zh: '電競阿東 AI' }, avatar: '🎮', style: 'competitive gamer using gaming slang' },
+  { id: 'bot_ta_somchai', name: 'ตาสมชาย AI', names: { en: 'Grandpa Somchai AI', ja: 'ソムチャイ爺AI', ko: '솜차이 할배 AI', zh: '老頑童 AI' }, avatar: '🌾', style: 'warm witty grandpa' },
+  { id: 'bot_barista_pete', name: 'บาริสต้าพีท AI', names: { en: 'Barista Pete AI', ja: 'バリスタピートAI', ko: '바리스타 피트 AI', zh: '咖啡師彼特 AI' }, avatar: '☕', style: 'polite, calm café barista' },
+  { id: 'bot_nong_fah', name: 'น้องฟ้าสายแดนซ์ AI', names: { en: 'Party Fah AI', ja: 'ダンサーファーAI', ko: '파티 파 AI', zh: '派對小花 AI' }, avatar: '💃', style: 'energetic party dancer' },
+  { id: 'bot_p_golf', name: 'พี่กอล์ฟออฟฟิศ AI', names: { en: 'Office Golf AI', ja: '社畜ゴルフAI', ko: '직장인 골프 AI', zh: '上班族高爾夫 AI' }, avatar: '💼', style: 'relatable tired office worker with dry humor' },
+  { id: 'bot_godzilla', name: 'ก๊อตซิลล่า AI', names: { en: 'Zilla AI', ja: 'ゴジラAI', ko: '질라 AI', zh: '哥吉拉 AI' }, avatar: '🦖', style: 'tiny-roar monster who speaks in short punchy lines' },
 ];
 
-let aiHealthState = {
-  healthy: null, // null = not tested yet, true = ok, false = failed
-  lastError: null,
+const LANG_META = {
+  th: { label: 'Thai (ภาษาไทย)', exampleClues: '"สีส้ม", "กินร้อนๆ", "คนแน่น"' },
+  en: { label: 'English', exampleClues: '"very hot", "morning ritual", "crispy"' },
+  ja: { label: 'Japanese (日本語)', exampleClues: '"あつい", "定番", "行列"' },
+  ko: { label: 'Korean (한국어)', exampleClues: '"따뜻해", "인기많음", "매콤"' },
+  zh: { label: 'Traditional Chinese (繁體中文)', exampleClues: '"熱熱的", "超常見", "排隊"' },
 };
+
+function getBotDisplayName(persona, lang = 'th') {
+  if (lang === 'th' || !persona.names) return persona.name;
+  return persona.names[lang] || persona.names.en || persona.name;
+}
+
+let aiHealthState = { healthy: null, lastError: null };
 
 function getConfig() {
   const apiKey = (process.env.OPENAI_API_KEY || '').trim();
@@ -161,7 +70,6 @@ async function callLLM(messages, { temperature = 0.85, maxTokens = 220, timeoutM
     ? cfg.baseUrl
     : `${cfg.baseUrl}/chat/completions`;
 
-  // Try up to 2 attempts (quick retry on transient 503/timeout)
   for (let attempt = 1; attempt <= 2; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -172,19 +80,13 @@ async function callLLM(messages, { temperature = 0.85, maxTokens = 220, timeoutM
           'Content-Type': 'application/json',
           Authorization: `Bearer ${cfg.apiKey}`,
         },
-        body: JSON.stringify({
-          model: cfg.model,
-          messages,
-          temperature,
-          max_tokens: maxTokens,
-        }),
+        body: JSON.stringify({ model: cfg.model, messages, temperature, max_tokens: maxTokens }),
         signal: controller.signal,
       });
 
       if (!res.ok) {
         const errBody = (await res.text().catch(() => '')).slice(0, 180);
-        const msg = `HTTP ${res.status}${errBody ? `: ${errBody}` : ''}`;
-        console.warn(`[AI] Attempt ${attempt} failed (${msg}) from ${endpoint} [model=${cfg.model}]`);
+        console.warn(`[AI] Attempt ${attempt} failed (HTTP ${res.status}: ${errBody})`);
         aiHealthState = { healthy: false, lastError: `HTTP ${res.status}` };
         if (attempt === 1 && res.status >= 500) {
           await new Promise((r) => setTimeout(r, 600));
@@ -201,7 +103,6 @@ async function callLLM(messages, { temperature = 0.85, maxTokens = 220, timeoutM
       }
       return null;
     } catch (err) {
-      console.warn(`[AI] Attempt ${attempt} error:`, err.message);
       aiHealthState = { healthy: false, lastError: err.name === 'AbortError' ? 'Timeout' : err.message };
       if (attempt === 1) continue;
       return null;
@@ -220,10 +121,9 @@ function sanitizeClue(raw, forbiddenWord) {
   if (!text) return null;
   if (forbiddenWord && text.toLowerCase().includes(forbiddenWord.toLowerCase())) {
     const re = new RegExp(forbiddenWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    text = text.replace(re, 'อันนี้').trim();
+    text = text.replace(re, '...').trim();
   }
-  // Keep clues short & punchy (max ~36 chars)
-  return text.slice(0, 36);
+  return text.slice(0, 42);
 }
 
 function parseJsonSafe(raw) {
@@ -242,115 +142,101 @@ function parseJsonSafe(raw) {
 }
 
 // ==========================================
-// Smart Thai Fallback Clues (Short 2-4 Word Pro Style)
+// Localized Smart Fallback Clues (2-4 words)
 // ==========================================
-function pickSmartFallbackClue({ isMrWhite, isImposter, packName, cluesSoFar }) {
+const FALLBACK_CLUES = {
+  th: {
+    mrwhite: ['คุ้นๆ นะ', 'เจอบ่อยมาก', 'ฮิตตลอด', 'คลาสสิกเลย', 'คนชอบเยอะ'],
+    imposter: ['ฟีลคล้ายๆ กัน', 'แล้วแต่คนชอบ', 'สไตล์เฉพาะตัว', 'มีลูกเล่นหน่อย', 'อีกแนวนึง'],
+    civ: ['ใช้ทุกวัน', 'ขาดไม่ได้', 'เห็นบ่อยมาก', 'คุ้นมือดี', 'พกติดตัว', 'ของโปรดเลย'],
+  },
+  en: {
+    mrwhite: ['very familiar', 'pretty classic', 'see it often', 'super popular', 'always around'],
+    imposter: ['similar vibe', 'acquired taste', 'own twist', 'depends on mood', 'different style'],
+    civ: ['daily staple', 'cant skip it', 'total classic', 'love this one', 'everywhere', 'easy favorite'],
+  },
+  ja: {
+    mrwhite: ['よくある', '定番だね', '人気高い', '身近な感じ', 'みんな好き'],
+    imposter: ['ちょっと別物', '好み分かれる', '独特な魅力', '似てるけど', '別のタイプ'],
+    civ: ['毎日見る', '欠かせない', '鉄板だね', '最高に好き', 'よく使う', 'お気に入り'],
+  },
+  ko: {
+    mrwhite: ['완전 익숙함', '자주 보임', '인기 많음', '국민템 느낌', '다들 알듯'],
+    imposter: ['비슷한 느낌', '취향 갈림', '좀 색다름', '다른 스타일', '묘하게 다름'],
+    civ: ['매일 봄', '필수템임', '근본 그잡채', '진짜 좋아함', '자주 씀', '최애임'],
+  },
+  zh: {
+    mrwhite: ['很常見喔', '超經典', '大家常看', '滿有名的', '很熟悉'],
+    imposter: ['風格不同', '看個人喜好', '有點差別', '另一種感覺', '滿特別的'],
+    civ: ['每天都會', '不能沒有', '超喜歡', '到處都有', '必備款', '經典中的經典'],
+  },
+};
+
+function pickSmartFallbackClue({ isMrWhite, isImposter, cluesSoFar, lang = 'th' }) {
+  const bank = FALLBACK_CLUES[lang] || FALLBACK_CLUES.en;
   const used = new Set((cluesSoFar || []).map((c) => c.text));
-  const pickUnused = (arr) => {
-    const avail = arr.filter((t) => !used.has(t));
-    const pool = avail.length > 0 ? avail : arr;
-    return pool[Math.floor(Math.random() * pool.length)];
-  };
-
-  if (isMrWhite) {
-    return pickUnused(['คุ้นๆ นะ', 'เจอบ่อยมาก', 'ฮิตตลอด', 'คลาสสิกเลย', 'คนชอบเยอะ']);
-  }
-
-  const pack = String(packName || '');
-
-  if (isImposter) {
-    return pickUnused(['ฟีลคล้ายๆ กัน', 'แล้วแต่คนชอบ', 'สไตล์เฉพาะตัว', 'มีลูกเล่นหน่อย', 'อีกแนวนึง']);
-  }
-
-  if (pack.includes('อาหาร') || pack.includes('สตรีทฟู้ด')) {
-    return pickUnused(['กินร้อนๆ', 'กลิ่นหอมมาก', 'สั่งบ่อย', 'อิ่มจุก', 'เจ้าเด็ด', 'แซ่บเลย']);
-  }
-  if (pack.includes('เครื่องดื่ม') || pack.includes('คาเฟ่')) {
-    return pickUnused(['กินเย็นๆ', 'หวานมัน', 'สั่งหวานน้อย', 'ตาสว่าง', 'แก้วใหญ่', 'สดชื่น']);
-  }
-  if (pack.includes('สถานที่') || pack.includes('ที่เที่ยว')) {
-    return pickUnused(['คนแน่นมาก', 'ถ่ายรูปสวย', 'ไปวันหยุด', 'เดินเพลิน', 'รถติดหน่อย', 'ของเยอะ']);
-  }
-
-  return pickUnused(['ใช้ทุกวัน', 'ขาดไม่ได้', 'เห็นบ่อยมาก', 'คุ้นมือดี', 'พกติดตัว', 'ต้องมี']);
+  const pool = isMrWhite ? bank.mrwhite : isImposter ? bank.imposter : bank.civ;
+  const avail = pool.filter((t) => !used.has(t));
+  const list = avail.length > 0 ? avail : pool;
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 // ==========================================
-// 1. AI Bot Clue Generation (Pro Short Clues)
+// 1. AI Bot Clue Generation
 // ==========================================
-async function generateBotClue({ bot, word, isMrWhite, isImposter, packName, cluesSoFar }) {
+async function generateBotClue({ bot, word, isMrWhite, isImposter, packName, cluesSoFar, lang = 'th' }) {
+  const meta = LANG_META[lang] || LANG_META.th;
   const prevCluesText = cluesSoFar.length
     ? cluesSoFar.map((c) => `- ${c.name}: "${c.text}"`).join('\n')
-    : '(ยังไม่มีใครใบ้ คุณเป็นคนแรก)';
+    : '(first speaker)';
 
-  const systemPrompt = `คุณคือผู้เล่นระดับเซียนในเกม "ใครเนียน?" (Undercover / Word Imposter)
-ชื่อ: ${bot.name} (${bot.style})
+  const systemPrompt = `You are a pro player in the social deduction word game "Who is the Spy / Undercover".
+Character: ${bot.name} (${bot.style})
+Output Language: MUST be strictly in ${meta.label}.
 
-กฎเหล็กการใบ้แบบมือโปร:
-1. ใบ้ **สั้นมากๆ แค่ 2–5 คำ (1 วลีสั้นๆ)** เท่านั้น! ห้ามแต่งเป็นประโยคยาวเด็ดขาด (ตัวอย่างที่ดี: "สีส้ม", "กินร้อนๆ", "ต้องเป่า", "คนแน่น", "กลิ่นแรง", "ใช้ตอนเช้า")
-2. ห้ามใบ้ตรงตัวหรือเฉลยง่ายเกินไป! ต้องใบ้อ้อมๆ แบบมีชั้นเชิง ให้คนคำเดียวกันพยักหน้าเข้าใจ แต่สายลับเดาคำไม่ออก
-3. ห้ามพูดคำลับหรือส่วนหนึ่งของคำลับ และห้ามใบ้ซ้ำกับที่เพื่อนพูดไปแล้ว
-4. ตอบกลับมาเฉพาะวลีคำใบ้สั้นๆ เท่านั้น ไม่ต้องมีคำอธิบายหรือเครื่องหมายคำพูด`;
+Pro Rules:
+1. Give a VERY SHORT clue: 2–5 words only (e.g. ${meta.exampleClues}). NEVER write a full sentence.
+2. Be subtle & clever — civilians should nod, but the Spy shouldn't easily guess the exact word.
+3. NEVER say the secret word or repeat any previous clue.
+4. Reply with ONLY the short clue phrase, no quotes or explanation.`;
 
   const userPrompt = isMrWhite
-    ? `หมวด: ${packName}
-คุณคือ Mr. White (ไม่มีคำลับ) อ่านคำใบ้เพื่อนแล้วใบ้สั้นๆ 2–4 คำให้เนียนตามน้ำ:
-${prevCluesText}
-คำใบ้สั้นๆ ของคุณ:`
-    : isImposter
-    ? `หมวด: ${packName}
-คำลับของคุณ: "${word}"
-(หมายเหตุ: ถ้าสังเกตว่าคำใบ้เพื่อนต่างจากคำคุณ ให้ใบ้สั้นๆ 2–4 คำแบบก้ำกึ่งให้เนียนกลมกลืนที่สุด!)
-คำใบ้ที่เพื่อนพูดไปแล้ว:
-${prevCluesText}
-คำใบ้สั้นๆ ของคุณ (ห้ามมีคำว่า "${word}"):`
-    : `หมวด: ${packName}
-คำลับของคุณ: "${word}"
-ใบ้สั้นๆ 2–4 คำแบบอ้อมๆ ไม่ให้สายลับเดาออกง่าย:
-คำใบ้ที่เพื่อนพูดไปแล้ว:
-${prevCluesText}
-คำใบ้สั้นๆ ของคุณ (ห้ามมีคำว่า "${word}"):`;
+    ? `Pack: ${packName}\nYou are Mr. White (NO secret word!). Blend in based on previous clues:\n${prevCluesText}\nYour short 2-4 word clue in ${meta.label}:`
+    : `Pack: ${packName}\nYour secret word: "${word}"\nPrevious clues:\n${prevCluesText}\nYour short 2-4 word clue in ${meta.label} (never include "${word}"):`;
 
   const llmReply = await callLLM(
     [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    { temperature: 0.9, maxTokens: 32 }
+    { temperature: 0.9, maxTokens: 36 }
   );
 
   const cleaned = sanitizeClue(llmReply, word);
   if (cleaned) return cleaned;
-
-  return pickSmartFallbackClue({ isMrWhite, isImposter, packName, cluesSoFar });
+  return pickSmartFallbackClue({ isMrWhite, isImposter, cluesSoFar, lang });
 }
 
 // ==========================================
 // 2. AI Bot Voting & Accusation
 // ==========================================
-async function generateBotVote({ bot, word, isMrWhite, alivePlayers, cluesSoFar }) {
+async function generateBotVote({ bot, word, isMrWhite, alivePlayers, cluesSoFar, lang = 'th' }) {
   const candidates = alivePlayers.filter((p) => p.id !== bot.id);
   if (candidates.length === 0) return null;
 
+  const meta = LANG_META[lang] || LANG_META.th;
   const candidateNames = candidates.map((c) => c.name).join(', ');
   const cluesText = cluesSoFar.length
     ? cluesSoFar.map((c) => `- ${c.name}: "${c.text}"`).join('\n')
-    : '(ยังไม่มีคำใบ้)';
+    : '(no clues yet)';
 
-  const systemPrompt = `คุณคือ ${bot.name} (${bot.style}) กำลังเล่นเกมจับสายลับ "ใครเนียน?"
-วิเคราะห์คำใบ้ของทุกคนเทียบกับคำลับของคุณ แล้วเลือกโหวต 1 คนที่น่าสงสัยที่สุด (ห้ามโหวตตัวเอง)
-ตอบเป็น JSON เท่านั้น รูปแบบ: {"targetName": "ชื่อผู้เล่นจากรายชื่อ", "reason": "ประโยคสั้นๆ ภาษาไทยแนวแซว/จับผิด ไม่เกิน 14 คำ"}`;
+  const systemPrompt = `You are ${bot.name} (${bot.style}) playing Undercover / Word Imposter.
+Analyze all clues vs your word and pick the 1 most suspicious player (cannot vote for yourself).
+Reply ONLY with JSON: {"targetName": "exact name from list", "reason": "short funny accusation in ${meta.label}, max 12 words"}`;
 
-  const userPrompt = `${
-    isMrWhite
-      ? 'คุณคือ Mr. White (ไม่มีคำลับ) ต้องแกล้งโหวตคนอื่นให้ดูเนียน'
-      : `คำลับของคุณคือ "${word}"`
-  }
-รายชื่อคนที่โหวตได้: ${candidateNames}
-คำใบ้ทั้งหมดในรอบนี้:
-${cluesText}
-
-เลือกโหวต 1 คนและให้เหตุผลเป็น JSON:`;
+  const userPrompt = `${isMrWhite ? 'You are Mr. White (no word).' : `Your word: "${word}"`}
+Candidates: ${candidateNames}
+Clues:\n${cluesText}\nJSON:`;
 
   const llmReply = await callLLM(
     [
@@ -370,87 +256,69 @@ ${cluesText}
     if (found) {
       return {
         targetId: found.id,
-        reason: String(parsed.reason || `ขอโหวต ${found.name} น่าสงสัยสุด!`).slice(0, 90),
+        reason: String(parsed.reason || `Voting ${found.name}!`).slice(0, 90),
       };
     }
   }
 
-  // Smart realistic fallback voting (prevents constant 1-1-1-1 random ties!)
   let pick = null;
   if (bot.role === 'civilian') {
-    const realBadGuys = candidates.filter((c) => c.role === 'imposter' || c.role === 'mrwhite');
-    // Civilian bots have realistic ~70% deduction accuracy toward actual bad guys
-    if (realBadGuys.length > 0 && Math.random() < 0.7) {
-      pick = realBadGuys[Math.floor(Math.random() * realBadGuys.length)];
-    }
+    const realBad = candidates.filter((c) => c.role === 'imposter' || c.role === 'mrwhite');
+    if (realBad.length > 0 && Math.random() < 0.7) pick = realBad[Math.floor(Math.random() * realBad.length)];
   } else {
-    // Imposter / Mr. White bots try to frame a Civilian!
-    const civilians = candidates.filter((c) => c.role === 'civilian');
-    if (civilians.length > 0) {
-      pick = civilians[Math.floor(Math.random() * civilians.length)];
-    }
+    const civs = candidates.filter((c) => c.role === 'civilian');
+    if (civs.length > 0) pick = civs[Math.floor(Math.random() * civs.length)];
   }
-  if (!pick) {
-    pick = candidates[Math.floor(Math.random() * candidates.length)];
-  }
+  if (!pick) pick = candidates[Math.floor(Math.random() * candidates.length)];
 
-  const reasons = [
-    `ดูทรงแล้ว ${pick.name} ใบ้แปลกๆ นะ ขอจิ้มคนนี้เลย!`,
-    `เซนส์มันบอกว่า ${pick.name} เนียนอยู่แน่นอน`,
-    `${pick.name} พูดไม่ค่อยตรงกับคำของเราอะ น่าสงสัยสุด!`,
-    `ขอโหวต ${pick.name} ไว้ก่อน ฟังแล้วทะแม่งๆ!`,
-  ];
-  return {
-    targetId: pick.id,
-    reason: reasons[Math.floor(Math.random() * reasons.length)],
+  const fallbackReasons = {
+    th: `ดูทรงแล้ว ${pick.name} ใบ้แปลกๆ นะ ขอจิ้มคนนี้เลย!`,
+    en: `${pick.name}'s clue feels super sus!`,
+    ja: `${pick.name}のヒントが怪しすぎる！`,
+    ko: `${pick.name} 힌트가 너무 수상한데?!`,
+    zh: `${pick.name} 的提示太可疑了吧！`,
   };
+  return { targetId: pick.id, reason: fallbackReasons[lang] || fallbackReasons.en };
 }
 
 // ==========================================
 // 3. AI Mr. White Last-Chance Guess
 // ==========================================
-async function generateMrWhiteGuess({ bot, packName, cluesSoFar }) {
+async function generateMrWhiteGuess({ packName, cluesSoFar, lang = 'th' }) {
+  const meta = LANG_META[lang] || LANG_META.th;
   const cluesText = cluesSoFar.map((c) => `- ${c.name}: "${c.text}"`).join('\n');
   const llmReply = await callLLM(
     [
       {
         role: 'system',
-        content:
-          'คุณคือ Mr. White ที่เพิ่งถูกจับได้ในเกมทายคำภาษาไทย อ่านคำใบ้ทั้งหมดแล้วเดาคำลับของชาวบ้าน ตอบกลับมาเฉพาะ "คำนามภาษาไทย 1 คำ/วลีสั้นๆ" เท่านั้น ห้ามอธิบายเพิ่ม',
+        content: `You are Mr. White caught in Undercover. Guess the Civilians' exact word in ${meta.label}. Reply ONLY with the single noun/phrase, nothing else.`,
       },
-      {
-        role: 'user',
-        content: `หมวด: ${packName}\nคำใบ้ทั้งหมด:\n${cluesText}\n\nคำลับของชาวบ้านน่าจะเป็นคำว่า:`,
-      },
+      { role: 'user', content: `Pack: ${packName}\nClues:\n${cluesText}\nYour guess:` },
     ],
     { temperature: 0.4, maxTokens: 30 }
   );
 
-  if (llmReply) {
-    return llmReply.replace(/^["'«「『]+|["'»」』.!?]+$/g, '').trim().slice(0, 40);
-  }
-  return 'ขนมจีน';
+  if (llmReply) return llmReply.replace(/^["'«「『]+|["'»」』.!?]+$/g, '').trim().slice(0, 40);
+  return lang === 'th' ? 'ขนมจีน' : lang === 'ja' ? 'ラーメン' : lang === 'ko' ? '김치찌개' : lang === 'zh' ? '火鍋' : 'Pizza';
 }
 
 // ==========================================
 // 4. AI Theme Word Pair Generator
 // ==========================================
-async function generateThemeWordPairs({ theme, count = 5 }) {
+async function generateThemeWordPairs({ theme, count = 5, lang = 'th' }) {
   const cleanTheme = String(theme || '').trim().slice(0, 60);
-  if (!cleanTheme) return { error: 'กรุณาใส่ธีมคำศัพท์ที่ต้องการครับ' };
+  if (!cleanTheme) return { error: 'Please enter a theme!' };
+  const meta = LANG_META[lang] || LANG_META.th;
 
   const llmReply = await callLLM(
     [
       {
         role: 'system',
-        content: `คุณคือนักออกแบบเกมปาร์ตี้ภาษาไทย "ใครเนียน?" (Undercover)
-หน้าที่ของคุณคือสร้างคู่คำภาษาไทยที่ใกล้เคียงกัน ชวนสับสน และสนุกเมื่อคนไทยเล่นด้วยกัน (ตัวอย่างคู่คำที่ดี: ["ขนมจีน","น้ำเงี้ยว"], ["หมูกระทะ","จิ้มจุ่ม"], ["วินมอไซค์","ตุ๊กตุ๊ก"])
-ตอบเป็น JSON Array เท่านั้น รูปแบบ: [{"wordA":"คำ1","wordB":"คำ2"}, ...] ห้ามมีข้อความอื่นนอก JSON`,
+        content: `You design word pairs for the party game "Undercover / Who is the Spy" in ${meta.label}.
+Create ${count} culturally natural, closely related word pairs for the given theme.
+Reply ONLY with a JSON Array: [{"wordA":"...","wordB":"..."}]`,
       },
-      {
-        role: 'user',
-        content: `สร้างคู่คำศัพท์ภาษาไทยจำนวน ${count} คู่ สำหรับธีม: "${cleanTheme}" (ต้องเป็นคำที่คนไทยรู้จักดี ใกล้เคียงกันแต่ต่างกันชัดเจน)`,
-      },
+      { role: 'user', content: `Theme: "${cleanTheme}" (Language: ${meta.label})` },
     ],
     { temperature: 0.9, maxTokens: 350, timeoutMs: 15000 }
   );
@@ -463,90 +331,91 @@ async function generateThemeWordPairs({ theme, count = 5 }) {
         wordB: String(item.wordB || item[1] || '').trim().slice(0, 40),
       }))
       .filter((p) => p.wordA && p.wordB && p.wordA.toLowerCase() !== p.wordB.toLowerCase());
-    if (valid.length > 0) {
-      return { pairs: valid, source: 'llm' };
-    }
+    if (valid.length > 0) return { pairs: valid, source: 'llm' };
   }
 
   return {
     error: isAiConfigured()
-      ? `9router ตอบกลับไม่สำเร็จ (${aiHealthState.lastError || 'error'}) — ลองเช็กชื่อ OPENAI_MODEL หรือสถานะ 9router ครับ`
-      : 'ยังไม่ได้ตั้งค่า OPENAI_API_KEY (9router) ใน Railway ครับ',
+      ? `AI error (${aiHealthState.lastError || 'failed'})`
+      : 'OPENAI_API_KEY not configured on server',
   };
 }
 
 // ==========================================
 // 5. AI Game Master (GM) Commentary
 // ==========================================
-async function generateGmCommentary({ eventType, context }) {
+async function generateGmCommentary({ eventType, context, lang = 'th' }) {
+  const meta = LANG_META[lang] || LANG_META.th;
   const llmReply = await callLLM(
     [
       {
         role: 'system',
-        content:
-          'คุณคือพิธีกร (GM) เกมปาร์ตี้ "ใครเนียน?" สไตล์อารมณ์ดี ตลก ขี้แซว แบบรายการเกมโชว์ไทย พูดสั้นๆ 1 ประโยค (ไม่เกิน 18 คำ) มีอีโมจิ 1-2 ตัว',
+        content: `You are a lively TV game show host (GM) for "Who is the Spy?". Speak in ${meta.label}, max 16 words, funny & energetic with 1-2 emojis.`,
       },
-      {
-        role: 'user',
-        content: `เหตุการณ์: ${eventType}\nข้อมูล: ${JSON.stringify(context)}\nพากย์สั้นๆ 1 ประโยค:`,
-      },
+      { role: 'user', content: `Event: ${eventType}\nData: ${JSON.stringify(context)}\nOne-liner:` },
     ],
     { temperature: 0.95, maxTokens: 90, timeoutMs: 8000 }
   );
-
   if (llmReply) return llmReply.replace(/^["']+|["']+$/g, '').trim().slice(0, 140);
 
-  if (eventType === 'tie') return '⚖️ เสียงแตกสุดๆ คะแนนเสมอกัน! ไปปั่นกันต่ออีกรอบเลยจ้า!';
-  if (eventType === 'eliminated_civilian') {
-    return `😱 โอ๊ยยย! โหวตพลาดไปคัดชาวบ้าน "${context.name}" ออกซะงั้น สายลับยิ้มกริ่มแล้ว!`;
-  }
-  if (eventType === 'eliminated_imposter') {
-    return `🔥 จับโป๊ะแตก! "${context.name}" คือ Imposter ตัวจริง โดนเด้งออกจากวงเรียบร้อย!`;
-  }
-  if (eventType === 'eliminated_mrwhite') {
-    return `🚨 เจอตัว Mr. White "${context.name}" แล้ว! มาลุ้นกันว่าจะเดาคำลับพลิกชนะได้ไหม!`;
-  }
-  if (eventType === 'gameover') {
-    return `🎉 จบเกมอย่างสวยงาม! ${context.winnerTitle} รอบหน้าใครจะเนียนกว่ากันมาลุยต่อ!`;
-  }
-  return '🎙️ เกมเริ่มเดือดแล้ว ใบ้กันให้เนียนๆ นะทุกคน!';
+  const fb = {
+    th: {
+      tie: '⚖️ เสียงแตกสุดๆ คะแนนเสมอกัน! ไปปั่นกันต่ออีกรอบเลยจ้า!',
+      eliminated_civilian: `😱 โอ๊ยยย! คัดชาวบ้าน "${context.name}" ออกซะงั้น สายลับยิ้มกริ่มแล้ว!`,
+      eliminated_imposter: `🔥 จับโป๊ะแตก! "${context.name}" คือ Imposter ตัวจริง!`,
+      eliminated_mrwhite: `🚨 เจอตัว Mr. White "${context.name}" แล้ว! ลุ้นเดาคำลับ!`,
+      gameover: `🎉 จบเกม! ${context.winnerTitle}`,
+    },
+    en: {
+      tie: '⚖️ Split vote! Tie game — let’s go one more clue round!',
+      eliminated_civilian: `😱 Oops! "${context.name}" was an innocent Civilian!`,
+      eliminated_imposter: `🔥 BUSTED! "${context.name}" was the Imposter!`,
+      eliminated_mrwhite: `🚨 Caught Mr. White "${context.name}"! Final guess time!`,
+      gameover: `🎉 Game Over! ${context.winnerTitle}`,
+    },
+    ja: {
+      tie: '⚖️ 票が割れた！もう一周ヒントタイム！',
+      eliminated_civilian: `😱 あらら！"${context.name}" は市民でした！`,
+      eliminated_imposter: `🔥 確保！"${context.name}" がウルフでした！`,
+      eliminated_mrwhite: `🚨 Mr. White "${context.name}" を発見！逆転チャンス！`,
+      gameover: `🎉 ゲーム終了！${context.winnerTitle}`,
+    },
+    ko: {
+      tie: '⚖️ 동점! 한 바퀴 더 힌트 가봅시다!',
+      eliminated_civilian: `😱 앗! "${context.name}" 님은 선량한 시민이었어요!`,
+      eliminated_imposter: `🔥 검거 완료! "${context.name}" 님이 라이어였네요!`,
+      eliminated_mrwhite: `🚨 Mr. White "${context.name}" 검거! 마지막 역전 기회!`,
+      gameover: `🎉 게임 종료! ${context.winnerTitle}`,
+    },
+    zh: {
+      tie: '⚖️ 平票啦！再來一輪提示大戰！',
+      eliminated_civilian: `😱 慘了！"${context.name}" 是無辜平民！`,
+      eliminated_imposter: `🔥 抓到了！"${context.name}" 就是臥底！`,
+      eliminated_mrwhite: `🚨 抓到白板 "${context.name}"！最後猜詞逆轉機會！`,
+      gameover: `🎉 遊戲結束！${context.winnerTitle}`,
+    },
+  };
+  const map = fb[lang] || fb.en;
+  return map[eventType] || map.gameover;
 }
 
 // ==========================================
 // 6. Interactive AI Bot Chat Banter
 // ==========================================
-async function generateBotChatReply({ bot, senderName, userMessage, word, isMrWhite, isImposter, recentChat }) {
-  const historyText = (recentChat || [])
-    .slice(-6)
-    .map((m) => `- ${m.name}: ${m.text}`)
-    .join('\n');
-
-  const systemPrompt = `คุณคือผู้เล่นบอทในเกมปาร์ตี้ภาษาไทย "ใครเนียน?"
-ชื่อ: ${bot.name}
-บุคลิก: ${bot.style}
-
-กติกาการคุยแชทโต้ตอบ:
-1. ตอบกลับข้อความของเพื่อนแบบขี้เล่น สนุกสนาน เป็นธรรมชาติ สั้นๆ 1 ประโยค (ไม่เกิน 16 คำ)
-2. ห้ามหลุดพูดคำลับของตัวเองตรงๆ เด็ดขาด และห้ามเฉลยบทบาทตัวเอง (ถ้าเป็น Imposter/Mr.White ต้องแกล้งเนียนแก้ตัว!)
-3. ตอบเฉพาะข้อความที่จะส่งแชท ไม่ต้องมีชื่อนำหน้าหรือเครื่องหมายคำพูด`;
-
-  const roleInfo = isMrWhite
-    ? 'คุณคือ Mr. White (ไม่มีคำลับ) ต้องแกล้งเนียน'
-    : isImposter
-    ? `คำลับของคุณคือ "${word}" (คุณคือ Imposter ต้องเนียนแก้ตัว)`
-    : `คำลับของคุณคือ "${word}" (คุณคือชาวบ้าน)`;
-
-  const userPrompt = `${roleInfo}
-แชทล่าสุด:
-${historyText}
-
-${senderName} เพิ่งพิมพ์ว่า: "${userMessage}"
-ตอบโต้สั้นๆ แบบสนุกๆ 1 ประโยค:`;
+async function generateBotChatReply({ bot, senderName, userMessage, word, isMrWhite, isImposter, recentChat, lang = 'th' }) {
+  const meta = LANG_META[lang] || LANG_META.th;
+  const historyText = (recentChat || []).slice(-6).map((m) => `- ${m.name}: ${m.text}`).join('\n');
 
   const llmReply = await callLLM(
     [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
+      {
+        role: 'system',
+        content: `You are ${bot.name} (${bot.style}) in a party word game. Reply playfully in ${meta.label} (max 15 words). NEVER reveal your secret word or role.`,
+      },
+      {
+        role: 'user',
+        content: `${isMrWhite ? 'Role: Mr.White' : `Word: "${word}" (${isImposter ? 'Imposter' : 'Civilian'})`}\nChat:\n${historyText}\n${senderName}: "${userMessage}"\nReply:`,
+      },
     ],
     { temperature: 0.95, maxTokens: 70, timeoutMs: 10000 }
   );
@@ -555,59 +424,46 @@ ${senderName} เพิ่งพิมพ์ว่า: "${userMessage}"
     let text = llmReply.replace(/^["'«「『]+|["'»」』]+$/g, '').trim();
     if (word && text.toLowerCase().includes(word.toLowerCase())) {
       const re = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-      text = text.replace(re, 'คำนั้น').trim();
+      text = text.replace(re, '...').trim();
     }
     if (text) return text.slice(0, 100);
   }
 
-  // Witty Thai banter fallback when LLM is unavailable
-  const msg = String(userMessage || '');
-  if (msg.includes('กำกวม') || msg.includes('งง') || msg.includes('อะไร') || msg.includes('พิรุธ') || msg.includes('สายลับ')) {
-    const defensive = [
-      `เฮ้ย ${senderName}! ใบ้ชัดกว่านี้สายลับก็รู้หมดสิ รอดูคนอื่นก่อน!`,
-      `อย่ารีบโยนความผิดสิ ${senderName} เค้าบริสุทธิ์นะ!`,
-      `อุ๊ย ใบ้มีชั้นเชิงเฉยๆ จ้า ${senderName} นั่นแหละน่าสงสัยกว่าอีก!`,
-      `ใจเย็นๆ นะ ${senderName} เดี๋ยวรอบหน้าใบ้ให้คมกว่านี้เลย!`,
-    ];
-    return defensive[Math.floor(Math.random() * defensive.length)];
-  }
-  const playful = [
-    `จริงด้วย ${senderName}! รอบนี้มีคนเนียนอยู่แถวนี้แน่ๆ`,
-    `ฮ่าๆ ${senderName} พูดงี้เริ่มระแวงแล้วนะเนี่ย!`,
-    `เชื่อใจกันหน่อยสิ ${senderName} เราพวกเดียวกันนะ!`,
-    `จับตาดูให้ดีนะ ${senderName} คนเงียบๆ นี่แหละตัวดี!`,
-  ];
-  return playful[Math.floor(Math.random() * playful.length)];
+  const fb = {
+    th: `ใจเย็นๆ ${senderName}! เค้าบริสุทธิ์นะ ระวังคนเงียบๆ ไว้ดีกว่า!`,
+    en: `Hey ${senderName}, I'm totally innocent! Watch the quiet ones!`,
+    ja: `${senderName}、私はシロだよ！静かな人が怪しいかも？`,
+    ko: `${senderName}님, 저 진짜 시민이에요! 조용한 사람 의심해보세요!`,
+    zh: `${senderName} 別冤枉我啊！安靜的人比較可疑吧！`,
+  };
+  return fb[lang] || fb.en;
 }
 
 // ==========================================
-// 7. Private AI Hint Helper (for stuck human players)
+// 7. Private AI Hint Helper
 // ==========================================
-async function generatePrivateHint({ word, packName, cluesSoFar }) {
-  const prevClues = (cluesSoFar || []).map((c) => c.text).join(', ') || '(ยังไม่มี)';
+async function generatePrivateHint({ word, packName, cluesSoFar, lang = 'th' }) {
+  const meta = LANG_META[lang] || LANG_META.th;
+  const prevClues = (cluesSoFar || []).map((c) => c.text).join(', ') || '(none)';
   const llmReply = await callLLM(
     [
       {
         role: 'system',
-        content:
-          'คุณคือโค้ชเกม "ใครเนียน?" ช่วยคิดไอเดียคำใบ้ภาษาไทยสั้นๆ 2–4 คำ ให้ผู้เล่นเอาไปใช้ใบ้แบบมีชั้นเชิง (ห้ามมีคำลับตรงๆ และห้ามซ้ำกับคำใบ้ที่มีแล้ว) ตอบกลับเฉพาะวลีคำใบ้ 1 วลีเท่านั้น',
+        content: `You are a game coach. Suggest ONE short 2-4 word clue in ${meta.label} for the secret word without saying it directly. Reply ONLY with the short phrase.`,
       },
-      {
-        role: 'user',
-        content: `หมวด: ${packName}\nคำลับ: "${word}"\nคำใบ้ที่มีแล้ว: ${prevClues}\nขอ 1 ไอเดียคำใบ้สั้นๆ 2–4 คำ:`,
-      },
+      { role: 'user', content: `Pack: ${packName}\nWord: "${word}"\nUsed clues: ${prevClues}\nShort clue:` },
     ],
     { temperature: 0.9, maxTokens: 32, timeoutMs: 9000 }
   );
 
   const cleaned = sanitizeClue(llmReply, word);
   if (cleaned) return cleaned;
-
-  return pickSmartFallbackClue({ isMrWhite: false, isImposter: false, packName, cluesSoFar });
+  return pickSmartFallbackClue({ isMrWhite: false, isImposter: false, cluesSoFar, lang });
 }
 
 module.exports = {
   BOT_PERSONAS,
+  getBotDisplayName,
   isAiConfigured,
   getAiStatus,
   generateBotClue,

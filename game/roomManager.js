@@ -1,8 +1,8 @@
 /**
  * Room state model, role distribution, speaking order, and player-scoped state projection.
  */
-const { WORD_PACKS } = require('../data/words');
-const { BOT_PERSONAS, isAiConfigured, getAiStatus } = require('../services/ai');
+const { getPacksForLang, normalizeLang } = require('../data/words/index');
+const { BOT_PERSONAS, getBotDisplayName, isAiConfigured, getAiStatus } = require('../services/ai');
 
 const AVATARS = ['🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🐯', '🦁', '🐮', '🐷', '🐰', '🐻', '🐙', '🦄', '🐤', '🦖'];
 
@@ -24,8 +24,10 @@ function generateRoomCode(existingRooms) {
   return existingRooms.has(code) ? generateRoomCode(existingRooms) : code;
 }
 
-function createRoomObject(existingRooms, hostPlayer) {
+function createRoomObject(existingRooms, hostPlayer, initialLang = 'th') {
   const code = generateRoomCode(existingRooms);
+  const lang = normalizeLang(initialLang);
+  const packs = getPacksForLang(lang);
   return {
     code,
     hostId: hostPlayer.id,
@@ -35,8 +37,9 @@ function createRoomObject(existingRooms, hostPlayer) {
     subRound: 0,
     players: [hostPlayer],
     settings: {
+      lang,
       mode: 'simple',
-      selectedPacks: Object.keys(WORD_PACKS),
+      selectedPacks: Object.keys(packs),
       useCustomOnly: false,
       imposterCount: 1,
       mrWhiteCount: 0,
@@ -100,13 +103,15 @@ function addOneBotToRoom(room) {
   const available = BOT_PERSONAS.filter((b) => !usedIds.has(b.id));
   if (available.length === 0) return { error: 'ไม่มีบอทว่างแล้วครับ' };
 
-  // Randomly pick from the 20-character Thai AI roster!
+  // Randomly pick from the 20-character AI roster, localized to room language!
   const persona = available[Math.floor(Math.random() * available.length)];
+  const lang = normalizeLang(room.settings?.lang);
+  const displayName = getBotDisplayName(persona, lang);
 
   room.players.push({
     id: persona.id,
     socketId: null,
-    name: persona.name,
+    name: displayName,
     avatar: persona.avatar,
     style: persona.style,
     isBot: true,
@@ -116,7 +121,7 @@ function addOneBotToRoom(room) {
     word: null,
     eliminated: false,
   });
-  return { ok: true, botName: persona.name };
+  return { ok: true, botName: displayName };
 }
 
 function buildStateForPlayer(room, viewerId) {
