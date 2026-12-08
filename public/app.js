@@ -353,7 +353,7 @@ let activeRecognition = null;
 function startVoiceInput(inputEl, micBtn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    showToast('เบราว์เซอร์นี้ยังไม่รองรับไมค์แปลงเสียง (แนะนำ Chrome/Safari ล่าสุด)');
+    showToast(t('toastSttUnsupported'));
     return;
   }
   if (activeRecognition) {
@@ -371,7 +371,7 @@ function startVoiceInput(inputEl, micBtn) {
   rec.maxAlternatives = 1;
   activeRecognition = rec;
   micBtn.classList.add('listening');
-  showToast('🎤 กำลังฟังเสียงภาษาไทย... พูดได้เลยครับ!');
+  showToast(t('toastSttListening'));
 
   rec.onresult = (event) => {
     const transcript = event.results?.[0]?.[0]?.transcript || '';
@@ -382,7 +382,7 @@ function startVoiceInput(inputEl, micBtn) {
     }
   };
   rec.onerror = (e) => {
-    if (e.error !== 'aborted') showToast('รับเสียงไม่ชัดเจน ลองกดไมค์พูดใหม่อีกครั้งนะครับ');
+    if (e.error !== 'aborted') showToast(t('toastSttRetry'));
   };
   rec.onend = () => {
     activeRecognition = null;
@@ -490,6 +490,14 @@ function updateAudioIcons() {
   });
 }
 
+function tf(key, vars = {}) {
+  let s = String(t(key) ?? '');
+  for (const [k, v] of Object.entries(vars)) {
+    s = s.replaceAll(`{${k}}`, String(v));
+  }
+  return s;
+}
+
 function roleLabelThai(role) {
   if (role === 'imposter') return t('roleImp');
   if (role === 'mrwhite') return t('roleMrW');
@@ -590,6 +598,15 @@ function applyUiLanguage(lang) {
   setText('#lbl-secret-sub', t('secretSub'));
   setText('#lbl-chat-title', t('chatTitle'));
   setText('#lbl-chat-audio-hint', t('chatAudioHint'));
+  setText('#lbl-qr-title', t('qrModalTitle'));
+  setText('#lbl-qr-sub', t('qrModalSub'));
+  setText('#btn-close-qr', t('btnClose'));
+  setText('#lbl-ios-title', t('iosModalTitle'));
+  setText('#lbl-ios-sub', t('iosModalSub'));
+  if ($('#lbl-ios-step1')) $('#lbl-ios-step1').innerHTML = t('iosStep1');
+  if ($('#lbl-ios-step2')) $('#lbl-ios-step2').innerHTML = t('iosStep2');
+  setText('#btn-close-ios-install', t('btnGotIt'));
+  setText('#btn-pp-custom', t('ppCustomBtn'));
 
   barkerIdx = 0;
   const barkerLines = t('barkerLines');
@@ -692,7 +709,7 @@ function initHome() {
 
   $('#btn-create-room').addEventListener('click', () => {
     const name = $('#input-name').value.trim();
-    if (!name) return showToast('ใส่ชื่อเล่นก่อนนะ!');
+    if (!name) return showToast(t('toastNeedName'));
     playSound('pop');
     socket.emit(
       'create_room',
@@ -718,7 +735,7 @@ function initHome() {
         if (res.error) return showToast(res.error);
         saveRoomUrl(res.code);
         socket.emit('fill_bots', {}, (fillRes) => {
-          if (fillRes.ok) showToast('🤖 เติมบอท AI ครบ 4 คนแล้ว! เลือกหมวดแล้วกดเริ่มเกมได้เลย');
+          if (fillRes.ok) showToast(t('toastSoloReady'));
         });
       }
     );
@@ -739,7 +756,7 @@ function initHome() {
         saveRoomUrl(res.code);
         socket.emit('fill_bots', {}, () => {
           socket.emit('start_game', {}, (stRes) => {
-            if (stRes?.ok) showToast('🎓 โหมดฝึกซ้อมเริ่มแล้ว! กดค้างที่การ์ดเพื่อดูคำลับเลย');
+            if (stRes?.ok) showToast(t('toastPracticeReady'));
           });
         });
       }
@@ -749,8 +766,8 @@ function initHome() {
   $('#btn-join-room').addEventListener('click', () => {
     const name = $('#input-name').value.trim();
     const code = $('#input-room-code').value.trim().toUpperCase();
-    if (!name) return showToast('ใส่ชื่อเล่นก่อนนะ!');
-    if (!code) return showToast('ใส่รหัสห้อง 4 ตัวก่อนครับ');
+    if (!name) return showToast(t('toastNeedName'));
+    if (!code) return showToast(t('toastNeedCode'));
     playSound('pop');
     socket.emit(
       'join_room',
@@ -910,10 +927,10 @@ function initLobbyEvents() {
       updateAudioIcons();
       if (state.bgmEnabled) {
         startBgm();
-        showToast('🎵 เปิดดนตรีประกอบปาร์ตี้แล้ว!');
+        showToast(t('toastBgmOn'));
       } else {
         stopBgm();
-        showToast('ปิดดนตรีประกอบแล้ว');
+        showToast(t('toastBgmOff'));
       }
     });
   });
@@ -924,13 +941,13 @@ function initLobbyEvents() {
       localStorage.setItem('ti_tts', state.ttsEnabled ? 'on' : 'off');
       updateAudioIcons();
       if (state.ttsEnabled) {
-        showToast('🗣️ เปิดเสียงพากย์ภาษาไทยแล้ว!');
-        speakThai('เปิดเสียงพากย์เรียบร้อยแล้วครับ', 'gm', true);
+        showToast(t('toastTtsOn'));
+        speakThai(t('toastTtsTest'), 'gm', true);
       } else {
         ttsQueue.length = 0;
         ttsSpeaking = false;
         window.speechSynthesis?.cancel();
-        showToast('ปิดเสียงพากย์แล้ว');
+        showToast(t('toastTtsOff'));
       }
     });
   });
@@ -940,9 +957,9 @@ function initLobbyEvents() {
     const shareUrl = `${window.location.origin}/?room=${state.room.code}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast('ก๊อปปี้ลิงก์ห้องแล้ว! ส่งให้เพื่อนในแชทได้เลย');
+      showToast(t('toastCopiedLink'));
     } catch (_) {
-      showToast(`รหัสห้องคือ ${state.room.code}`);
+      showToast(tf('toastRoomCode', { code: state.room.code }));
     }
     playSound('pop');
   });
@@ -959,7 +976,7 @@ function initLobbyEvents() {
       $('#modal-qr').classList.remove('hidden');
       playSound('pop');
     } catch (_) {
-      showToast('สร้าง QR Code ไม่สำเร็จ');
+      showToast(t('toastQrFail'));
     }
   });
 
@@ -971,8 +988,8 @@ function initLobbyEvents() {
     playSound('pop');
     socket.emit('set_bot_count', { count: nextCount }, (res) => {
       if (res.error) return showToast(res.error);
-      if (res.botCount === 0) showToast('👥 ปรับเป็นโหมดเล่นกับคนจริงเท่านั้น (0 บอท)');
-      else showToast(`🤖 ตั้งจำนวนบอท AI เป็น ${res.botCount} ตัวแล้ว`);
+      if (res.botCount === 0) showToast(t('toastBotZero'));
+      else showToast(tf('toastBotCount', { n: res.botCount }));
     });
   };
 
@@ -992,31 +1009,31 @@ function initLobbyEvents() {
     playSound('pop');
     socket.emit('fill_bots', {}, (res) => {
       if (res.error) return showToast(res.error);
-      showToast(`🤖 เติมบอท AI เพิ่ม ${res.added} ตัว (ปรับเป็นโหมด Full Game ให้แล้ว!)`);
+      showToast(tf('toastBotsFilled', { n: res.added }));
     });
   });
 
   // AI Theme Pack Generator
   $('#btn-gen-ai-pack')?.addEventListener('click', () => {
     const theme = $('#input-ai-theme').value.trim();
-    if (!theme) return showToast('พิมพ์ธีมที่อยากให้ AI คิดคำก่อนนะ!');
+    if (!theme) return showToast(t('toastNeedAiTheme'));
     const btn = $('#btn-gen-ai-pack');
     btn.disabled = true;
-    btn.textContent = '⏳ กำลังคิด...';
+    btn.textContent = t('btnThinking');
     socket.emit('generate_ai_pack', { theme }, (res) => {
       btn.disabled = false;
-      btn.textContent = '✨ คิดคำให้ที';
+      btn.textContent = t('btnGenAiPack');
       if (res.error) return showToast(res.error);
       $('#input-ai-theme').value = '';
       playSound('reveal');
-      showToast(`✨ AI คิดคู่คำธีม "${theme}" เพิ่มเข้ากอง ${res.count} คู่แล้ว!`);
+      showToast(tf('toastAiAdded', { theme, count: res.count }));
     });
   });
 
   // Mode buttons
   $$('.mode-card').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่เปลี่ยนโหมดได้ครับ');
+      if (!state.room?.me?.isHost) return showToast(t('toastHostOnly'));
       playSound('pop');
       socket.emit('update_settings', { mode: btn.dataset.mode });
     });
@@ -1024,7 +1041,7 @@ function initLobbyEvents() {
 
   $$('.step-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่ปรับได้ครับ');
+      if (!state.room?.me?.isHost) return showToast(t('toastHostOnly'));
       const key = btn.dataset.setting;
       const delta = Number(btn.dataset.delta);
       const current = state.room.settings[key] || 0;
@@ -1060,7 +1077,7 @@ function initLobbyEvents() {
   });
 
   $('#btn-toggle-all-packs').addEventListener('click', () => {
-    if (!state.room?.me?.isHost) return showToast('เฉพาะหัวหน้าห้องที่เลือกหมวดได้ครับ');
+    if (!state.room?.me?.isHost) return showToast(t('toastHostOnly'));
     const allIds = state.packs.map((p) => p.id);
     const allSelected = state.room.settings.selectedPacks.length === allIds.length;
     playSound('pop');
@@ -1070,13 +1087,13 @@ function initLobbyEvents() {
   $('#btn-add-custom').addEventListener('click', () => {
     const wordA = $('#input-custom-a').value.trim();
     const wordB = $('#input-custom-b').value.trim();
-    if (!wordA || !wordB) return showToast('ใส่คำทั้ง 2 ช่องก่อนนะ!');
+    if (!wordA || !wordB) return showToast(t('toastNeedBothWords'));
     socket.emit('add_custom_pair', { wordA, wordB }, (res) => {
       if (res.error) return showToast(res.error);
       $('#input-custom-a').value = '';
       $('#input-custom-b').value = '';
       playSound('pop');
-      showToast('แอบเพิ่มคู่คำเข้ากองเรียบร้อย! ✨');
+      showToast(t('toastAddedCustom'));
     });
   });
 
@@ -1088,7 +1105,7 @@ function initLobbyEvents() {
   $('#btn-clear-custom').addEventListener('click', () => {
     if (!state.room?.me?.isHost) return;
     socket.emit('clear_custom_pairs', {}, (res) => {
-      if (res.ok) showToast('ล้างคำ Custom ทั้งหมดแล้ว');
+      if (res.ok) showToast(t('toastClearedCustom'));
     });
   });
 
@@ -1101,7 +1118,7 @@ function initLobbyEvents() {
 
   $('#btn-game-lobby').addEventListener('click', () => {
     if (!state.room?.me?.isHost) {
-      if (confirm('ต้องการออกจากห้องนี้ใช่ไหม?')) {
+      if (confirm(t('toastLeaveConfirm'))) {
         socket.emit('leave_room');
         state.room = null;
         clearRoomUrl();
@@ -1136,7 +1153,7 @@ function initLobbyEvents() {
         if (res.error) return showToast(res.error);
         playSound('sent');
         input.value = '';
-        showToast('✅ ส่งคำใบ้แล้ว! ส่งไม้ต่อให้คนถัดไป...');
+        showToast(t('toastHintSent'));
       });
     } else {
       socket.emit('send_chat', { text, replyTo: state.replyTo }, (res) => {
@@ -1213,32 +1230,32 @@ function downloadResultCard(room) {
   ctx.textAlign = 'center';
   ctx.font = '800 56px Kanit, Prompt, sans-serif';
   ctx.fillStyle = '#1a163a';
-  ctx.fillText('ใครเนียน? — สรุปผลเกม', 364, 84);
+  ctx.fillText(t('shareTitle'), 364, 84);
   ctx.fillStyle = '#ff5a36';
-  ctx.fillText('ใครเนียน? — สรุปผลเกม', 360, 80);
+  ctx.fillText(t('shareTitle'), 360, 80);
 
   // Winner Banner
-  const w = room.winner || { title: 'จบเกม!', reason: '' };
+  const w = room.winner || { title: 'Game Over!', reason: '' };
   const bannerFill = w.team === 'civilian' ? '#10b981' : w.team === 'mrwhite' ? '#334155' : '#ef4444';
   drawBox(48, 115, 624, 128, bannerFill);
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 38px Kanit, Prompt, sans-serif';
-  ctx.fillText(String(w.title || 'จบเกม!').slice(0, 30), 360, 174);
+  ctx.fillText(String(w.title || 'Game Over!').slice(0, 30), 360, 174);
   ctx.font = '500 21px Prompt, sans-serif';
-  ctx.fillText(`รอบที่ ${room.roundNumber} · ห้อง ${room.code}`, 360, 214);
+  ctx.fillText(`${tf('roundBadge', { n: room.roundNumber })} · ${tf('roomBadge', { code: room.code })}`, 360, 214);
 
   // Words boxes
   drawBox(48, 270, 298, 126, '#ecfdf5');
   ctx.fillStyle = '#065f46';
   ctx.font = '700 20px Prompt, sans-serif';
-  ctx.fillText('🏡 คำของชาวบ้าน', 197, 312);
+  ctx.fillText(t('civWordLabel'), 197, 312);
   ctx.font = '800 34px Kanit, Prompt, sans-serif';
   ctx.fillText(String(room.packInfo?.civilianWord || '-').slice(0, 16), 197, 362);
 
   drawBox(374, 270, 298, 126, '#fef2f2');
   ctx.fillStyle = '#991b1b';
   ctx.font = '700 20px Prompt, sans-serif';
-  ctx.fillText('😈 คำของ Imposter', 523, 312);
+  ctx.fillText(t('impWordLabel'), 523, 312);
   ctx.font = '800 34px Kanit, Prompt, sans-serif';
   ctx.fillText(String(room.packInfo?.imposterWord || '-').slice(0, 16), 523, 362);
 
@@ -1247,7 +1264,7 @@ function downloadResultCard(room) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#1a163a';
   ctx.font = '800 26px Kanit, Prompt, sans-serif';
-  ctx.fillText('🏆 ตารางคะแนนรอบนี้', 80, 474);
+  ctx.fillText(t('scoreTableTitle'), 80, 474);
 
   const ranked = [...room.players].sort((a, b) => b.score - a.score).slice(0, 5);
   const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
@@ -1268,31 +1285,31 @@ function downloadResultCard(room) {
 
     ctx.textAlign = 'right';
     const pts = w.pointsAwarded?.[p.id] || 0;
-    ctx.fillText(`${p.score} แต้ม${pts > 0 ? ` (+${pts})` : ''}`, 624, ry + 35);
+    ctx.fillText(`${p.score} ${t('ptsUnit')}${pts > 0 ? ` (+${pts})` : ''}`, 624, ry + 35);
   });
 
   // Footer
   ctx.textAlign = 'center';
   ctx.fillStyle = '#524d73';
   ctx.font = '600 18px Prompt, sans-serif';
-  ctx.fillText('เล่นฟรีกับเพื่อนหรือบอท AI ที่ thai-imposter-web-production.up.railway.app', 360, 918);
+  ctx.fillText(t('shareFooter'), 360, 918);
 
   canvas.toBlob(async (blob) => {
     if (!blob) return;
-    const file = new File([blob], `thai-imposter-round-${room.roundNumber}.png`, { type: 'image/png' });
+    const file = new File([blob], `whos-sus-round-${room.roundNumber}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ title: 'ใครเนียน? — สรุปผลเกม', files: [file] });
+        await navigator.share({ title: t('shareTitle'), files: [file] });
         return;
       } catch (_) {}
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `thai-imposter-round-${room.roundNumber}.png`;
+    a.download = `whos-sus-round-${room.roundNumber}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showToast('📸 บันทึกรูปสรุปผลลงเครื่องแล้ว! ส่งแชร์ให้เพื่อนได้เลย');
+    showToast(t('toastSavedCard'));
   }, 'image/png');
 }
 
@@ -1330,32 +1347,32 @@ function renderLobby(room) {
 
   $('#lobby-room-code').textContent = room.code;
   $('#lobby-player-count').textContent = room.players.length;
-  $('#host-only-badge').textContent = isHost ? 'คุณคือหัวหน้าห้อง 👑' : 'หัวหน้าห้องตั้งค่า';
+  $('#host-only-badge').textContent = isHost ? t('hostBadgeYou') : t('hostBadgeOther');
   const aiSt = room.aiStatus || {};
   $('#ai-status-pill').textContent = !room.aiConfigured
-    ? '🤖 โหมดบอทในตัว'
+    ? t('aiFallback')
     : aiSt.healthy === false
-    ? `⚠️ 9router (${aiSt.lastError || 'err'}) · บอทสำรอง`
-    : '🤖 9router LLM พร้อม';
+    ? `⚠️ 9router (${aiSt.lastError || 'err'}) · ${t('aiFallbackShort')}`
+    : t('aiReady');
 
   $('#lobby-players').innerHTML = room.players
     .map((p) => {
       const isMe = p.id === room.me?.id;
       const tags = [];
-      if (p.isBot) tags.push('🤖 บอท AI');
-      if (p.isHost) tags.push('👑 หัวหน้า');
-      if (isMe) tags.push('คุณ');
+      if (p.isBot) tags.push(t('tagBot'));
+      if (p.isHost) tags.push(t('tagHost'));
+      if (isMe) tags.push(t('tagYou'));
       if (p.score > 0) tags.push(`⭐ ${p.score}`);
-      if (!p.connected) tags.push('หลุดการเชื่อมต่อ');
+      if (!p.connected) tags.push(t('tagOffline'));
       const canKick = isHost && !p.isHost;
       return `
         <div class="player-chip ${isMe ? 'is-me' : ''} ${p.isBot ? 'is-bot' : ''} ${p.connected ? '' : 'offline'}">
           <div class="player-avatar">${escapeHtml(p.avatar)}</div>
           <div class="player-meta">
             <div class="player-name">${escapeHtml(p.name)}</div>
-            <div class="player-sub">${tags.join(' · ') || 'พร้อมเล่น'}</div>
+            <div class="player-sub">${tags.join(' · ') || t('tagReady')}</div>
           </div>
-          ${canKick ? `<button class="kick-btn" data-kick="${escapeHtml(p.id)}" title="นำออก">✕</button>` : ''}
+          ${canKick ? `<button class="kick-btn" data-kick="${escapeHtml(p.id)}" title="Kick">✕</button>` : ''}
         </div>
       `;
     })
@@ -1373,8 +1390,8 @@ function renderLobby(room) {
   $('#val-bot-count').textContent = botCount;
   $('#bot-mode-hint').textContent =
     botCount === 0
-      ? 'เล่นกับคนจริงเท่านั้น (ไม่ใช้บอท AI)'
-      : `มีบอท AI ช่วยเล่น ${botCount} ตัว (สูงสุด 5 ตัว)`;
+      ? t('botHintZero')
+      : tf('botHintN', { n: botCount });
   $('#btn-bot-minus').disabled = !isHost || botCount <= 0;
   $('#btn-bot-plus').disabled = !isHost || botCount >= 5;
   $('#btn-humans-only').classList.toggle('hidden', botCount === 0);
@@ -1420,12 +1437,12 @@ function renderLobby(room) {
 
   $$('.pack-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!isHost) return showToast('เฉพาะหัวหน้าห้องที่เลือกหมวดได้ครับ');
+      if (!isHost) return showToast(t('toastHostOnly'));
       const id = btn.dataset.pack;
       const next = new Set(room.settings.selectedPacks);
       if (next.has(id)) {
         if (next.size > 1) next.delete(id);
-        else return showToast('ต้องเลือกอย่างน้อย 1 หมวดนะครับ');
+        else return showToast(t('toastPickOnePack'));
       } else {
         next.add(id);
       }
@@ -1468,9 +1485,9 @@ function renderChatFeed(room) {
     .map((m) => {
       const badge =
         m.type === 'clue'
-          ? '<span class="chat-tag">💡 คำใบ้</span>'
+          ? `<span class="chat-tag">${escapeHtml(t('chatTagClue'))}</span>`
           : m.type === 'vote'
-          ? '<span class="chat-tag vote-tag">🗳️ สงสัย</span>'
+          ? `<span class="chat-tag vote-tag">${escapeHtml(t('chatTagVote'))}</span>`
           : '';
       const replyHtml = m.replyTo
         ? `<div class="chat-reply-quote">↩️ <strong>${escapeHtml(m.replyTo.name)}</strong>: ${escapeHtml(m.replyTo.text)}</div>`
@@ -1486,10 +1503,10 @@ function renderChatFeed(room) {
             <div class="chat-msg-actions">
               ${
                 m.type !== 'gm'
-                  ? `<button type="button" class="btn-speak-mini btn-reply-mini" data-reply-id="${escapeHtml(m.id)}" data-reply-pid="${escapeHtml(m.playerId)}" data-reply-name="${escapeHtml(m.name)}" data-reply-text="${escapeHtml(m.text)}" title="ตอบกลับข้อความนี้">↩️</button>`
+                  ? `<button type="button" class="btn-speak-mini btn-reply-mini" data-reply-id="${escapeHtml(m.id)}" data-reply-pid="${escapeHtml(m.playerId)}" data-reply-name="${escapeHtml(m.name)}" data-reply-text="${escapeHtml(m.text)}" title="Reply">↩️</button>`
                   : ''
               }
-              <button type="button" class="btn-speak-mini btn-tts-mini" data-speak="${escapeHtml(m.text)}" data-speaker="${escapeHtml(m.playerId)}" title="ฟังเสียงอ่าน">🔊</button>
+              <button type="button" class="btn-speak-mini btn-tts-mini" data-speak="${escapeHtml(m.text)}" data-speaker="${escapeHtml(m.playerId)}" title="Listen">🔊</button>
             </div>
           </div>
           ${replyHtml}
@@ -1532,16 +1549,16 @@ function renderGame(room) {
   const isHost = Boolean(room.me?.isHost);
   const me = room.me;
 
-  $('#game-room-badge').textContent = `ห้อง ${room.code}`;
-  $('#game-round-badge').textContent = `รอบที่ ${room.roundNumber}`;
-  $('#btn-game-lobby').textContent = isHost ? '⚙️ ตั้งค่า' : '← ออก';
+  $('#game-room-badge').textContent = tf('roomBadge', { code: room.code });
+  $('#game-round-badge').textContent = tf('roundBadge', { n: room.roundNumber });
+  $('#btn-game-lobby').textContent = isHost ? t('btnLobbyHost') : t('btnLobbyLeave');
 
   if (room.packInfo) {
     $('#game-pack-chip').textContent = `${room.packInfo.packEmoji} ${room.packInfo.packName}`;
   }
   const rc = room.roleCounts;
   const roleParts = [];
-  if (rc.imposterCount > 0) roleParts.push(`😈 ${rc.imposterCount} สายลับ`);
+  if (rc.imposterCount > 0) roleParts.push(tf('roleCountImp', { n: rc.imposterCount }));
   if (rc.mrWhiteCount > 0) roleParts.push(`🕵️ ${rc.mrWhiteCount} Mr.White`);
   $('#game-roles-chip').textContent = roleParts.join(' · ');
 
@@ -1552,13 +1569,13 @@ function renderGame(room) {
     const card = $('#secret-card');
     card.classList.toggle('is-mrwhite', Boolean(me.isMrWhite));
     if (me.isMrWhite) {
-      $('#secret-role-hint').textContent = 'บทบาทของคุณคือ';
+      $('#secret-role-hint').textContent = t('secretRoleHint');
       $('#secret-word-text').textContent = '🕵️ Mr. White';
-      $('#secret-tip').textContent = 'คุณไม่มีคำลับ! ฟังเพื่อนใบ้แล้วเนียนให้รอดนะ';
+      $('#secret-tip').textContent = t('secretTipMrWhite');
     } else {
-      $('#secret-role-hint').textContent = 'คำลับของคุณคือ';
+      $('#secret-role-hint').textContent = t('secretWordHint');
       $('#secret-word-text').textContent = me.word || '...';
-      $('#secret-tip').textContent = 'ใบ้ให้เนียน อย่าให้สายลับจับได้ (หรือถ้าคุณคือสายลับก็เนียนให้รอด!)';
+      $('#secret-tip').textContent = t('secretTipNormal');
     }
   }
 
@@ -1622,29 +1639,29 @@ function renderSimplePlay(panel, room, isHost) {
 
   panel.innerHTML = `
     <div class="card spotlight-card">
-      <div class="spotlight-label">🎤 คนเริ่มพูดใบ้คนแรก</div>
+      <div class="spotlight-label">${escapeHtml(t('simpleStarterLabel'))}</div>
       <div class="spotlight-player">
         <span>${escapeHtml(starter?.avatar || '🎲')}</span>
         <span>${escapeHtml(starter?.name || '-')}</span>
       </div>
       <p style="margin:4px 0 10px; font-size:0.86rem; color:var(--ink-muted);">
-        คุยกันหน้างานได้เลย หรือถ้าอยู่คนละที่ พิมพ์/กดไมค์ส่งคำใบ้ในช่องแชทด้านล่าง!
+        ${escapeHtml(t('simpleStarterTip'))}
       </p>
       ${
         thinkingBot
-          ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(thinkingBot.name)} กำลังคิดคำใบ้...</div>`
+          ? `<div class="bot-thinking-banner">${escapeHtml(tf('botThinking', { name: thinkingBot.name }))}</div>`
           : ''
       }
       ${
         isHost
-          ? `<button id="btn-reroll-starter" class="btn btn-sm btn-ghost" style="margin-top:10px;">🎲 สุ่มคนเริ่มใหม่</button>`
+          ? `<button id="btn-reroll-starter" class="btn btn-sm btn-ghost" style="margin-top:10px;">${escapeHtml(t('btnRerollStarter'))}</button>`
           : ''
       }
     </div>
 
     <div class="card">
       <div class="card-header">
-        <h2>👥 ผู้เล่นในรอบนี้ (${room.players.length} คน)</h2>
+        <h2>${escapeHtml(tf('playersInRound', { n: room.players.length }))}</h2>
       </div>
       <div class="players-grid">
         ${room.players
@@ -1654,7 +1671,7 @@ function renderSimplePlay(panel, room, isHost) {
             <div class="player-avatar">${escapeHtml(p.avatar)}</div>
             <div class="player-meta">
               <div class="player-name">${escapeHtml(p.name)}</div>
-              <div class="player-sub">${p.id === room.starterPlayerId ? '🎤 เริ่มพูดคนแรก' : p.isBot ? '🤖 บอท AI' : 'กำลังเล่น'}</div>
+              <div class="player-sub">${p.id === room.starterPlayerId ? escapeHtml(t('tagFirstSpeaker')) : p.isBot ? escapeHtml(t('tagBot')) : escapeHtml(t('tagPlaying'))}</div>
             </div>
           </div>
         `
@@ -1666,9 +1683,9 @@ function renderSimplePlay(panel, room, isHost) {
         isHost
           ? `
         <div class="action-stack">
-          <button id="btn-simple-reveal" class="btn btn-primary btn-block btn-lg">👀 เฉลยคำตอบและสายลับ</button>
+          <button id="btn-simple-reveal" class="btn btn-primary btn-block btn-lg">${escapeHtml(t('btnSimpleReveal'))}</button>
         </div>`
-          : `<div class="waiting-banner" style="margin-top:14px;">คุยจับผิดกันได้เลย! รอหัวหน้าห้องกดเฉลย</div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">${escapeHtml(t('waitingSimpleReveal'))}</div>`
       }
     </div>
   `;
@@ -1692,15 +1709,15 @@ function renderSimpleReveal(panel, room, isHost) {
   panel.innerHTML = `
     <div class="card">
       <div class="card-header">
-        <h2>🎉 เฉลยคำลับรอบที่ ${room.roundNumber}</h2>
+        <h2>${escapeHtml(tf('revealTitle', { n: room.roundNumber }))}</h2>
       </div>
       <div class="reveal-words-box">
         <div class="reveal-word-pill civ">
-          <div class="label">🏡 คำของชาวบ้าน</div>
+          <div class="label">${escapeHtml(t('civWordLabel'))}</div>
           <div class="word">${escapeHtml(room.packInfo?.civilianWord || '-')}</div>
         </div>
         <div class="reveal-word-pill imp">
-          <div class="label">😈 คำของ Imposter</div>
+          <div class="label">${escapeHtml(t('impWordLabel'))}</div>
           <div class="word">${escapeHtml(room.packInfo?.imposterWord || '-')}</div>
         </div>
       </div>
@@ -1715,7 +1732,7 @@ function renderSimpleReveal(panel, room, isHost) {
               <div>
                 <div style="font-weight:700;">${escapeHtml(p.name)}</div>
                 <div style="font-size:0.78rem; color:var(--ink-muted);">
-                  ${p.word ? `ได้คำว่า "${escapeHtml(p.word)}"` : 'ไม่มีคำลับ'}
+                  ${p.word ? escapeHtml(tf('gotWord', { w: p.word })) : escapeHtml(t('noWord'))}
                 </div>
               </div>
             </div>
@@ -1730,11 +1747,11 @@ function renderSimpleReveal(panel, room, isHost) {
         isHost
           ? `
         <div class="action-stack">
-          <button id="btn-spin-penalty" class="btn btn-yellow btn-block">🎡 สุ่มบทลงโทษคนแพ้!</button>
-          <button id="btn-next-round" class="btn btn-primary btn-block btn-lg">🎲 แจกคำรอบใหม่ทันที!</button>
-          <button id="btn-to-lobby" class="btn btn-ghost btn-block">⚙️ กลับห้องตั้งค่า</button>
+          <button id="btn-spin-penalty" class="btn btn-yellow btn-block">${escapeHtml(t('btnSpinPenalty'))}</button>
+          <button id="btn-next-round" class="btn btn-primary btn-block btn-lg">${escapeHtml(t('btnNextRound'))}</button>
+          <button id="btn-to-lobby" class="btn btn-ghost btn-block">${escapeHtml(t('btnBackLobby'))}</button>
         </div>`
-          : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องกดแจกคำรอบใหม่...</div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">${escapeHtml(t('waitingNextRound'))}</div>`
       }
       <div id="penalty-slot"></div>
     </div>
@@ -1766,17 +1783,17 @@ function renderFullSpeaking(panel, room, isHost) {
 
   panel.innerHTML = `
     <div class="card spotlight-card">
-      <div class="spotlight-label">🗣️ ตาพูดใบ้ (รอบย่อยที่ ${room.subRound})</div>
+      <div class="spotlight-label">${escapeHtml(tf('speakingTitle', { n: room.subRound }))}</div>
       <div class="spotlight-player">
         <span>${escapeHtml(speaker?.avatar || '🎤')}</span>
         <span>${escapeHtml(speaker?.name || '-')}</span>
       </div>
       ${
         isBotTurn
-          ? `<div class="bot-thinking-banner">🤖 ${escapeHtml(speaker?.name || 'บอท')} กำลังคิดคำใบ้ภาษาไทย...</div>`
+          ? `<div class="bot-thinking-banner">${escapeHtml(tf('botThinking', { name: speaker?.name || 'Bot' }))}</div>`
           : isMyTurn
-          ? `<div class="my-turn-badge">🎯 ถึงตาคุณแล้ว! พิมพ์คำใบ้ด้านล่างเลย</div>`
-          : `<div style="color:var(--ink-muted); font-size:0.86rem;">ตั้งใจฟัง/อ่านคำใบ้เพื่อนให้ดี จับพิรุธให้ได้!</div>`
+          ? `<div class="my-turn-badge">${escapeHtml(t('myTurnBadge'))}</div>`
+          : `<div style="color:var(--ink-muted); font-size:0.86rem;">${escapeHtml(t('listenTip'))}</div>`
       }
 
       ${
@@ -1785,7 +1802,7 @@ function renderFullSpeaking(panel, room, isHost) {
         <div class="timer-bar-wrap">
           <div id="timer-bar-fill" class="timer-bar-fill"></div>
         </div>
-        <div id="timer-text" class="timer-text">${totalSec} วินาที</div>
+        <div id="timer-text" class="timer-text">${totalSec} ${escapeHtml(t('secUnit'))}</div>
       `
           : ''
       }
@@ -1808,7 +1825,7 @@ function renderFullSpeaking(panel, room, isHost) {
       <div class="action-stack">
         ${
           isMyTurn && !room.me?.isMrWhite
-            ? `<button id="btn-ai-hint" class="btn btn-purple btn-block btn-sm">💡 คิดไม่ออก? ขอไอเดียใบ้จาก AI (1/รอบ)</button>
+            ? `<button id="btn-ai-hint" class="btn btn-purple btn-block btn-sm">${escapeHtml(t('btnAiHint'))}</button>
                <div id="private-hint-box" class="hint-box hidden"></div>`
             : ''
         }
@@ -1817,15 +1834,15 @@ function renderFullSpeaking(panel, room, isHost) {
             ? `<button id="btn-next-speaker" class="btn btn-ghost btn-block btn-sm">
                 ${
                   room.currentSpeakerIndex + 1 < room.speakingOrder.length
-                    ? 'พูดปากเปล่าจบแล้ว ➡️ คนถัดไป'
-                    : 'พูดครบแล้ว ➡️ ไปโหวตกันเลย!'
+                    ? escapeHtml(t('btnDoneSpeakingNext'))
+                    : escapeHtml(t('btnDoneSpeakingVote'))
                 }
               </button>`
             : ''
         }
         ${
           isHost
-            ? `<button id="btn-skip-to-vote" class="btn btn-yellow btn-block btn-sm">🗳️ ข้ามไปโหวตเลย</button>`
+            ? `<button id="btn-skip-to-vote" class="btn btn-yellow btn-block btn-sm">${escapeHtml(t('btnSkipToVote'))}</button>`
             : ''
         }
       </div>
@@ -1835,20 +1852,20 @@ function renderFullSpeaking(panel, room, isHost) {
   $('#btn-ai-hint')?.addEventListener('click', () => {
     const btn = $('#btn-ai-hint');
     btn.disabled = true;
-    btn.textContent = '⏳ กำลังแอบกระซิบไอเดีย...';
+    btn.textContent = t('btnAiHintLoading');
     socket.emit('request_hint', {}, (res) => {
       if (res.error) {
         showToast(res.error);
-        btn.textContent = '💡 ใช้ตัวช่วยรอบนี้ไปแล้ว';
+        btn.textContent = t('btnAiHintUsed');
         return;
       }
       playSound('peek');
       const box = $('#private-hint-box');
       if (box) {
-        box.textContent = `🤫 ไอเดียใบ้ลับ (เห็นคนเดียว): "${res.hint}"`;
+        box.textContent = tf('aiHintResult', { hint: res.hint });
         box.classList.remove('hidden');
       }
-      btn.textContent = '✅ ใช้ตัวช่วยรอบนี้แล้ว';
+      btn.textContent = t('btnAiHintUsed');
     });
   });
 
@@ -1870,7 +1887,7 @@ function renderFullSpeaking(panel, room, isHost) {
       const fill = $('#timer-bar-fill');
       const text = $('#timer-text');
       if (fill) fill.style.width = `${pct}%`;
-      if (text) text.textContent = leftSec > 0 ? `⏱️ เหลือ ${leftSec} วินาที` : 'หมดเวลา!';
+      if (text) text.textContent = leftSec > 0 ? tf('leftSec', { s: leftSec }) : t('timesUp');
       if (leftSec > 0 && leftSec <= 10 && leftSec !== lastTickSec) {
         lastTickSec = leftSec;
         playSound(leftSec <= 3 ? 'tick_urgent' : 'tick');
@@ -1890,14 +1907,14 @@ function renderFullVoting(panel, room, isHost) {
   panel.innerHTML = `
     <div class="card">
       <div class="card-header">
-        <h2>🗳️ โหวตจับสายลับ!</h2>
-        <span class="hint-pill">โหวตแล้ว ${votedCount}/${alive.length}</span>
+        <h2>${escapeHtml(t('voteTitle'))}</h2>
+        <span class="hint-pill">${escapeHtml(tf('votedCount', { v: votedCount, t: alive.length }))}</span>
       </div>
       <p style="margin:0 0 8px; font-size:0.86rem; color:var(--ink-muted);">
         ${
           amEliminated
-            ? 'คุณถูกคัดออกไปแล้ว รอลุ้นเพื่อนๆ โหวตนะครับ'
-            : 'ย้อนอ่านคำใบ้ในแชทด้านล่าง แล้วแตะเลือกคนที่น่าสงสัยที่สุด!'
+            ? escapeHtml(t('eliminatedWait'))
+            : escapeHtml(t('voteTip'))
         }
       </p>
 
@@ -1914,8 +1931,8 @@ function renderFullVoting(panel, room, isHost) {
                 ${amEliminated ? 'disabled' : ''}
               >
                 <div class="vote-avatar">${escapeHtml(p.avatar)}</div>
-                <div class="vote-name">${escapeHtml(p.name)}${isMe ? ' (คุณ)' : ''}</div>
-                <div style="font-size:0.74rem; opacity:0.8;">${p.hasVoted ? '✅ โหวตแล้ว' : '⏳ กำลังคิด'}</div>
+                <div class="vote-name">${escapeHtml(p.name)}${isMe ? ` (${escapeHtml(t('tagYou'))})` : ''}</div>
+                <div style="font-size:0.74rem; opacity:0.8;">${p.hasVoted ? escapeHtml(t('votedBadge')) : escapeHtml(t('thinkingBadge'))}</div>
               </button>
             `;
           })
@@ -1924,7 +1941,7 @@ function renderFullVoting(panel, room, isHost) {
 
       ${
         isHost
-          ? `<button id="btn-close-vote" class="btn btn-yellow btn-block">ปิดโหวตและนับคะแนนเลย</button>`
+          ? `<button id="btn-close-vote" class="btn btn-yellow btn-block">${escapeHtml(t('btnCloseVote'))}</button>`
           : ''
       }
     </div>
@@ -1951,24 +1968,24 @@ function renderMrWhiteGuess(panel, room) {
 
   panel.innerHTML = `
     <div class="card spotlight-card">
-      <div class="spotlight-label">🚨 จับ Mr. White ได้แล้ว!</div>
+      <div class="spotlight-label">${escapeHtml(t('mrWhiteCaught'))}</div>
       <div class="spotlight-player">
         <span>${escapeHtml(target?.avatar || '🕵️')}</span>
         <span>${escapeHtml(target?.name || '')}</span>
       </div>
       <p style="font-size:0.9rem; color:var(--ink-muted); margin:6px 0 14px;">
-        โอกาสสุดท้าย! ถ้า Mr. White เดา <strong>คำลับของชาวบ้าน</strong> ถูก จะพลิกกลับมาชนะทันที!
+        ${t('mrWhiteChance')}
       </p>
 
       ${
         isMe
           ? `
         <div class="action-stack">
-          <input id="input-mrwhite-guess" type="text" class="input-lg" placeholder="พิมพ์คำลับของชาวบ้านที่เดา..." autocomplete="off" />
-          <button id="btn-submit-guess" class="btn btn-primary btn-block btn-lg">🎯 ส่งคำเดา!</button>
+          <input id="input-mrwhite-guess" type="text" class="input-lg" placeholder="${escapeHtml(t('mrWhitePlaceholder'))}" autocomplete="off" />
+          <button id="btn-submit-guess" class="btn btn-primary btn-block btn-lg">${escapeHtml(t('btnSubmitGuess'))}</button>
         </div>
       `
-          : `<div class="waiting-banner">⏳ กำลังลุ้น ${escapeHtml(target?.name || 'Mr. White')} เดากลับ...</div>`
+          : `<div class="waiting-banner">${escapeHtml(tf('waitingMrWhite', { name: target?.name || 'Mr. White' }))}</div>`
       }
     </div>
   `;
@@ -1979,7 +1996,7 @@ function renderMrWhiteGuess(panel, room) {
 
   $('#btn-submit-guess')?.addEventListener('click', () => {
     const guess = $('#input-mrwhite-guess').value.trim();
-    if (!guess) return showToast('พิมพ์คำที่เดาก่อนนะ!');
+    if (!guess) return showToast(t('toastNeedGuess'));
     playSound('reveal');
     socket.emit('mrwhite_guess', { guess }, (res) => {
       if (res.error) showToast(res.error);
@@ -1994,7 +2011,7 @@ function renderVoteResult(panel, room, isHost) {
     .map(([targetId, voters]) => {
       const target = room.players.find((p) => p.id === targetId);
       return `<div style="font-size:0.84rem; margin-top:4px;">
-        <strong>${escapeHtml(target?.name || '?')}</strong> (${voters.length} โหวต):
+        <strong>${escapeHtml(target?.name || '?')}</strong> (${escapeHtml(tf('votesLabel', { n: voters.length }))}):
         <span style="color:var(--ink-muted);">${voters.map(escapeHtml).join(', ')}</span>
       </div>`;
     })
@@ -2007,21 +2024,21 @@ function renderVoteResult(panel, room, isHost) {
           ? `
         <div style="text-align:center; padding:8px 0;">
           <div style="font-size:2.4rem;">⚖️</div>
-          <h2 style="margin:4px 0;">คะแนนโหวตเสมอกัน!</h2>
-          <p style="margin:0; font-size:0.88rem; color:var(--ink-muted);">ยังไม่มีใครถูกคัดออก ไปพูดใบ้กันต่ออีกสักรอบ!</p>
+          <h2 style="margin:4px 0;">${escapeHtml(t('voteTiedTitle'))}</h2>
+          <p style="margin:0; font-size:0.88rem; color:var(--ink-muted);">${escapeHtml(t('voteTiedDesc'))}</p>
         </div>
       `
           : `
         <div style="text-align:center; padding:8px 0;">
           <div style="font-size:2.6rem;">${escapeHtml(res?.avatar || '👋')}</div>
-          <h2 style="margin:4px 0;">${escapeHtml(res?.name || '')} ถูกคัดออก!</h2>
+          <h2 style="margin:4px 0;">${escapeHtml(tf('eliminatedTitle', { name: res?.name || '' }))}</h2>
           <div style="margin:8px 0;">
             <span class="role-badge ${res?.role}">${roleLabelThai(res?.role)}</span>
           </div>
           ${
             res?.mrWhiteGuessed
               ? `<p style="font-size:0.86rem; color:var(--danger); margin:6px 0 0;">
-                  เดาว่า "${escapeHtml(res.mrWhiteGuessed)}" — ผิดครับ! เกมดำเนินต่อ
+                  ${escapeHtml(tf('mrWhiteGuessedWrong', { guess: res.mrWhiteGuessed }))}
                 </p>`
               : ''
           }
@@ -2035,9 +2052,9 @@ function renderVoteResult(panel, room, isHost) {
         isHost
           ? `
         <div class="action-stack">
-          <button id="btn-continue-game" class="btn btn-primary btn-block btn-lg">➡️ เริ่มรอบพูดใบ้ถัดไป</button>
+          <button id="btn-continue-game" class="btn btn-primary btn-block btn-lg">${escapeHtml(t('btnContinueGame'))}</button>
         </div>`
-          : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องกดไปต่อ...</div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">${escapeHtml(t('waitingContinue'))}</div>`
       }
     </div>
   `;
@@ -2049,7 +2066,7 @@ function renderVoteResult(panel, room, isHost) {
 }
 
 function renderGameOver(panel, room, isHost) {
-  const w = room.winner || { team: 'civilian', title: 'จบเกม!', reason: '', pointsAwarded: {} };
+  const w = room.winner || { team: 'civilian', title: 'Game Over!', reason: '', pointsAwarded: {} };
   const ranked = [...room.players].sort((a, b) => b.score - a.score);
   const medals = ['🥇', '🥈', '🥉'];
 
@@ -2062,17 +2079,17 @@ function renderGameOver(panel, room, isHost) {
     <div class="card">
       <div class="reveal-words-box">
         <div class="reveal-word-pill civ">
-          <div class="label">🏡 คำของชาวบ้าน</div>
+          <div class="label">${escapeHtml(t('civWordLabel'))}</div>
           <div class="word">${escapeHtml(room.packInfo?.civilianWord || '-')}</div>
         </div>
         <div class="reveal-word-pill imp">
-          <div class="label">😈 คำของ Imposter</div>
+          <div class="label">${escapeHtml(t('impWordLabel'))}</div>
           <div class="word">${escapeHtml(room.packInfo?.imposterWord || '-')}</div>
         </div>
       </div>
 
       <div class="card-header">
-        <h2>🏆 ตารางคะแนน & เฉลยบทบาท</h2>
+        <h2>${escapeHtml(t('scoreTableTitle'))}</h2>
       </div>
       <div class="reveal-list">
         ${ranked
@@ -2092,7 +2109,7 @@ function renderGameOver(panel, room, isHost) {
                   </div>
                 </div>
                 <div style="text-align:right;">
-                  <div style="font-family:'Kanit',sans-serif; font-weight:800; font-size:1.05rem;">${p.score} แต้ม</div>
+                  <div style="font-family:'Kanit',sans-serif; font-weight:800; font-size:1.05rem;">${p.score} ${escapeHtml(t('ptsUnit'))}</div>
                   ${
                     pts > 0
                       ? `<div style="font-size:0.72rem; color:var(--mint-dark); font-weight:700;">+${pts} ${escapeHtml(reasonText)}</div>`
@@ -2198,7 +2215,7 @@ socket.on('room_state', (room) => {
     }
     if (room.phase === 'full_voting') {
       playSound('myturn');
-      showToast('🗳️ ถึงเวลาโหวตจับสายลับแล้ว!');
+      showToast(t('toastVotePhase'));
     }
   }
 
@@ -2215,7 +2232,7 @@ socket.on('room_state', (room) => {
     (prevSpeakerId !== room.currentSpeakerId || prevPhase !== room.phase);
   if (isNowMyTurn) {
     playSound('myturn');
-    showToast('🎯 ถึงตาคุณแล้ว! พิมพ์หรือกดไมค์ส่งคำใบ้ด้านล่างเลย');
+    showToast(t('toastYourTurn'));
     setTimeout(() => {
       $('#chat-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       $('#input-chat')?.focus();
@@ -2228,7 +2245,7 @@ function renderPenaltyBanner(penalty) {
   if (!slot || !penalty) return;
   slot.innerHTML = `
     <div class="penalty-banner">
-      <div class="penalty-title">🎡 บทลงโทษรอบนี้ (หมุนโดย ${escapeHtml(penalty.spunBy || 'หัวหน้าห้อง')})</div>
+      <div class="penalty-title">${escapeHtml(tf('penaltyBanner', { by: penalty.spunBy || 'Host' }))}</div>
       <div class="penalty-text">${escapeHtml(penalty.text)}</div>
     </div>
   `;
@@ -2250,9 +2267,9 @@ socket.on('chat_event', (msg) => {
   if (msg.type === 'gm') {
     speakThai(msg.text, 'gm');
   } else if (msg.type === 'clue' && msg.playerId !== state.sessionId) {
-    speakThai(`${msg.name} ใบ้ว่า ${msg.text}`, msg.playerId);
+    speakThai(tf('ttsClueFmt', { name: msg.name, text: msg.text }), msg.playerId);
   } else if (msg.type === 'vote' && msg.isBot) {
-    speakThai(`${msg.name} บอกว่า ${msg.text}`, msg.playerId);
+    speakThai(tf('ttsChatFmt', { name: msg.name, text: msg.text }), msg.playerId);
   } else if (msg.type === 'chat' && msg.isBot) {
     speakThai(msg.text, msg.playerId);
   }
@@ -2262,7 +2279,7 @@ socket.on('kicked', ({ message }) => {
   state.room = null;
   clearRoomUrl();
   showScreen('home');
-  showToast(message || 'คุณถูกนำออกจากห้อง');
+  showToast(message || t('toastKicked'));
 });
 
 socket.on('connect', () => {
@@ -2322,7 +2339,7 @@ function initPWA() {
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
     if (installCard) installCard.classList.add('hidden');
-    showToast('ติดตั้งแอป "ใครเนียน?" เรียบร้อยแล้ว! 🎉');
+    showToast(t('toastInstalled'));
   });
 
   installBtn?.addEventListener('click', async () => {
@@ -2340,7 +2357,7 @@ function initPWA() {
       iosModal?.classList.remove('hidden');
       return;
     }
-    showToast('กดเมนู ⋮ ของเบราว์เซอร์ แล้วเลือก "ติดตั้งแอป / เพิ่มลงหน้าจอหลัก" ได้เลยครับ');
+    showToast(t('toastInstallHint'));
   });
 
   $('#btn-close-ios-install')?.addEventListener('click', () => iosModal?.classList.add('hidden'));

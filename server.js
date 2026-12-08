@@ -595,13 +595,22 @@ function startNewRound(room) {
   room.starterPlayerId = room.speakingOrder[0];
   room.currentSpeakerIndex = 0;
 
+  const gmLang = room.settings?.lang || 'en';
+  const gmNames = { th: '🎙️ พิธีกร AI', en: '🎙️ AI Host', ja: '🎙️ AI司会', ko: '🎙️ AI MC', zh: '🎙️ AI 主持人' };
+  const gmStarts = {
+    th: `เริ่มรอบที่ ${room.roundNumber}! หมวด ${pair.packEmoji} ${pair.packName} — กดดูคำลับแล้วใบ้ให้เนียนเลย!`,
+    en: `Round ${room.roundNumber} started! Pack: ${pair.packEmoji} ${pair.packName} — Peek your word and drop a sneaky clue!`,
+    ja: `第${room.roundNumber}ラウンド開始！お題 ${pair.packEmoji} ${pair.packName} — バレないようにヒントを出そう！`,
+    ko: `${room.roundNumber}라운드 시작! 주제: ${pair.packEmoji} ${pair.packName} — 들키지 않게 힌트를 주세요!`,
+    zh: `第 ${room.roundNumber} 局開始！主題：${pair.packEmoji} ${pair.packName} — 偷看題目並給出高明線索吧！`,
+  };
   pushChat(room, {
     type: 'gm',
     playerId: 'gm',
-    name: '🎙️ พิธีกร AI',
+    name: gmNames[gmLang] || gmNames.en,
     avatar: '🎙️',
     isBot: true,
-    text: `เริ่มรอบที่ ${room.roundNumber}! หมวด ${pair.packEmoji} ${pair.packName} — กดดูคำลับแล้วใบ้ให้เนียนเลย!`,
+    text: gmStarts[gmLang] || gmStarts.en,
   });
 
   if (room.settings.mode === 'simple') {
@@ -944,18 +953,68 @@ io.on('connection', (socket) => {
   });
 
   const ALLOWED_REACTIONS = new Set(['😂', '😱', '🧢', '🔥', '🤔', '👏']);
-  const PARTY_PENALTIES = [
-    'พูดลงท้ายว่า "เมี๊ยว~" จนจบตานี้! 🐱',
-    'ห้ามพูดคำว่า "ใช่/ไม่" ตลอดรอบหน้า! 🤐',
-    'ตาหน้าใบ้ได้แค่ 2 คำเท่านั้น! ⚡',
-    'ดื่มน้ำ / ชนแก้ว 1 อึกใหญ่ๆ! 🍻',
-    'ทำหน้าตาหล่อ/สวยที่สุดค้างไว้ 5 วินาที! 📸',
-    'ชมคนข้างซ้าย 1 ประโยคแบบจริงจังสุดๆ! 💖',
-    'ร้องเพลงฮุก 1 ท่อนสั้นๆ ให้เพื่อนฟัง! 🎤',
-    'เล่าความลับขำๆ ของตัวเอง 1 เรื่อง! 🤫',
-    'พูดเสียงสอง/เสียงหล่อ 1 รอบเต็ม! 🎭',
-    'รอดตัวฟรี! เปลี่ยนเป็นสั่งเพื่อน 1 คนทำแทนได้! 👑',
-  ];
+  const PARTY_PENALTIES_BY_LANG = {
+    th: [
+      'พูดลงท้ายว่า "เมี๊ยว~" จนจบตานี้! 🐱',
+      'ห้ามพูดคำว่า "ใช่/ไม่" ตลอดรอบหน้า! 🤐',
+      'ตาหน้าใบ้ได้แค่ 2 คำเท่านั้น! ⚡',
+      'ดื่มน้ำ / ชนแก้ว 1 อึกใหญ่ๆ! 🍻',
+      'ทำหน้าตาหล่อ/สวยที่สุดค้างไว้ 5 วินาที! 📸',
+      'ชมคนข้างซ้าย 1 ประโยคแบบจริงจังสุดๆ! 💖',
+      'ร้องเพลงฮุก 1 ท่อนสั้นๆ ให้เพื่อนฟัง! 🎤',
+      'เล่าความลับขำๆ ของตัวเอง 1 เรื่อง! 🤫',
+      'พูดเสียงสอง/เสียงหล่อ 1 รอบเต็ม! 🎭',
+      'รอดตัวฟรี! เปลี่ยนเป็นสั่งเพื่อน 1 คนทำแทนได้! 👑',
+    ],
+    en: [
+      'End every sentence with "meow~" until next round! 🐱',
+      'No saying "yes" or "no" for the entire next round! 🤐',
+      'Your next clue can only be 2 words max! ⚡',
+      'Take a big sip of your drink / cheers! 🍻',
+      'Hold your best model pose for 5 seconds! 📸',
+      'Give the person on your left a super dramatic compliment! 💖',
+      'Sing a quick 1-line chorus out loud! 🎤',
+      'Share one funny mini-confession! 🤫',
+      'Speak in a cartoon/movie-trailer voice for 1 full round! 🎭',
+      'Free pass! Pick someone else to do a dare instead! 👑',
+    ],
+    ja: [
+      '次のラウンドまで語尾に「にゃん〜」をつける！🐱',
+      '次のラウンドは「はい・いいえ」禁止！🤐',
+      '次のヒントは単語2つまで！⚡',
+      'ドリンクを一口グイッと乾杯！🍻',
+      '5秒間キメ顔をキープ！📸',
+      '左隣の人を全力で褒める！💖',
+      'サビを1フレーズだけ熱唱！🎤',
+      'ちょっとした恥ずかしい秘密を1つ暴露！🤫',
+      '1ラウンドずっとアニメ声で話す！🎭',
+      '免除パス！代わりに誰か1人を指名できる！👑',
+    ],
+    ko: [
+      '다음 판 끝날 때까지 말끝마다 "냥~" 붙이기! 🐱',
+      '다음 판 동안 "네/아니오" 금지! 🤐',
+      '다음 힌트는 딱 2단어만 가능! ⚡',
+      '시원하게 물/음료 원샷 건배! 🍻',
+      '5초 동안 제일 멋진 표정 유지하기! 📸',
+      '왼쪽 사람에게 진지하게 폭풍 칭찬하기! 💖',
+      '좋아하는 노래 하이라이트 한 소절 부르기! 🎤',
+      '웃긴 비밀 하나만 털어놓기! 🤫',
+      '한 판 내내 성우 톤으로 말하기! 🎭',
+      '면제권! 다른 사람 1명 지목해서 시키기! 👑',
+    ],
+    zh: [
+      '接下來一整局講話結尾都要加「喵～」！🐱',
+      '下一局全程禁止說「對 / 不是 / 有 / 沒有」！🤐',
+      '下一輪你只能給兩個字的線索！⚡',
+      '乾杯大喝一口飲料！🍻',
+      '定格擺出最帥/最美 Pose 5 秒！📸',
+      '用超認真的語氣誇獎左邊的人一句話！💖',
+      '現場清唱一段副歌！🎤',
+      '分享一個自己超好笑的小秘密！🤫',
+      '一整局都要用配音員/娃娃音講話！🎭',
+      '免死金牌！指定現場另一個人幫你做懲罰！👑',
+    ],
+  };
 
   // Live floating emoji reactions
   socket.on('send_reaction', ({ emoji }, cb = () => {}) => {
@@ -1013,19 +1072,23 @@ io.on('connection', (socket) => {
     if (room.phase !== 'full_gameover' && room.phase !== 'simple_reveal') {
       return cb({ error: 'สุ่มบทลงโทษได้หลังจบเกมหรือเฉลยแล้วครับ' });
     }
-    const text = PARTY_PENALTIES[Math.floor(Math.random() * PARTY_PENALTIES.length)];
+    const pLang = room.settings?.lang || 'en';
+    const list = PARTY_PENALTIES_BY_LANG[pLang] || PARTY_PENALTIES_BY_LANG.en;
+    const text = list[Math.floor(Math.random() * list.length)];
     for (const p of room.players) {
       if (p.socketId) {
         io.to(p.socketId).emit('penalty_event', { text, spunBy: player.name });
       }
     }
+    const wheelNames = { th: '🎡 วงล้อบทลงโทษ', en: '🎡 Penalty Wheel', ja: '🎡 罰ゲームルーレット', ko: '🎡 벌칙 룰렛', zh: '🎡 懲罰轉盤' };
+    const wheelPrefixes = { th: 'บทลงโทษรอบนี้:', en: 'Penalty:', ja: '罰ゲーム:', ko: '벌칙:', zh: '本局懲罰：' };
     pushChat(room, {
       type: 'gm',
       playerId: 'gm',
-      name: '🎡 วงล้อบทลงโทษ',
+      name: wheelNames[pLang] || wheelNames.en,
       avatar: '🎡',
       isBot: true,
-      text: `บทลงโทษรอบนี้: ${text}`,
+      text: `${wheelPrefixes[pLang] || wheelPrefixes.en} ${text}`,
     });
     cb({ ok: true, text });
   });
