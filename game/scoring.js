@@ -51,7 +51,121 @@ function speedPointsForRank(rankIdx) {
   return 1;
 }
 
-function evaluateWinCondition(players, voteHistory) {
+const SCORING_I18N = {
+  th: {
+    selfFast: '⚡ รู้ตัวว่าเป็นสายลับ (ไวสุด!)',
+    selfVote: '🎯 รู้ตัวว่าเป็นสายลับ!',
+    voteFast: '⚡ โหวตถูกไวสุด!',
+    vote2nd: '🎯 โหวตถูก (อันดับ 2)',
+    voteHit: '🎯 โหวตถูก',
+    caught: 'โดนจับได้',
+    voteMiss: '❌ โหวตพลาด',
+    civTitle: 'ฝ่ายชาวบ้านชนะ! 🎉',
+    civReason: 'จับสายลับได้ครบแล้ว! (โหวตถูกไวสุด +3, อันดับสอง +2, อื่นๆ +1)',
+    badTeamWin: '😈 ทีมสายลับชนะ',
+    badSurvived: '😈 เนียนจนรอด!',
+    spotFast: '⚡ จับพิรุธถูกไวสุด!',
+    spotHit: '🎯 จับพิรุธถูก',
+    mrwWinTitle: 'Mr. White เนียนจนชนะ! 🕵️‍♂️',
+    impWinTitle: 'ฝ่าย Imposter ชนะ! 😈',
+    badWinReason: 'สายลับอยู่รอดจนชาวบ้านเหลือจำนวนไม่พอจับแล้ว!',
+    mrwGuessHit: '🤯 เดาคำลับถูก!',
+    mrwCaught: '🎯 จับ Mr. White ถูก',
+    mrwGuessTitle: (n) => `Mr. White (${n}) เดาคำถูก! 🤯`,
+    mrwGuessReason: (w) => `เดาคำลับ "${w}" ได้เป๊ะๆ พลิกกลับมาชนะทันที!`,
+  },
+  en: {
+    selfFast: '⚡ Self-vote Imposter (Fastest!)',
+    selfVote: '🎯 Self-vote Imposter!',
+    voteFast: '⚡ Fastest Accurate Vote!',
+    vote2nd: '🎯 Accurate Vote (#2)',
+    voteHit: '🎯 Accurate Vote',
+    caught: 'Caught!',
+    voteMiss: '❌ Wrong Vote',
+    civTitle: 'Civilians Win! 🎉',
+    civReason: 'All Imposters caught! (Fastest +3, #2 +2, Others +1)',
+    badTeamWin: '😈 Imposter Team Wins',
+    badSurvived: '😈 Survived Undetected!',
+    spotFast: '⚡ Fastest Suspect Spot!',
+    spotHit: '🎯 Spotted Suspect',
+    mrwWinTitle: 'Mr. White Outsmarted Everyone! 🕵️‍♂️',
+    impWinTitle: 'Imposters Win! 😈',
+    badWinReason: 'The bluffers survived until Civilians were outnumbered!',
+    mrwGuessHit: '🤯 Nailed the Secret Word!',
+    mrwCaught: '🎯 Caught Mr. White',
+    mrwGuessTitle: (n) => `Mr. White (${n}) Guessed It! 🤯`,
+    mrwGuessReason: (w) => `Guessed "${w}" spot-on and stole the win!`,
+  },
+  ja: {
+    selfFast: '⚡ ウルフ自首投票（最速！）',
+    selfVote: '🎯 ウルフ自首投票！',
+    voteFast: '⚡ 最速正解投票！',
+    vote2nd: '🎯 正解投票（2位）',
+    voteHit: '🎯 正解投票',
+    caught: '追放された',
+    voteMiss: '❌ 投票ミス',
+    civTitle: '市民チームの勝利！🎉',
+    civReason: 'ウルフを全員見破った！（最速 +3点、2位 +2点、他 +1点）',
+    badTeamWin: '😈 ウルフ陣営の勝利',
+    badSurvived: '😈 最後まで生き残った！',
+    spotFast: '⚡ 最速で怪しいと看破！',
+    spotHit: '🎯 怪しい人を見抜いた',
+    mrwWinTitle: 'Mr. White の完全勝利！🕵️‍♂️',
+    impWinTitle: 'ウルフの勝利！😈',
+    badWinReason: 'ウルフが市民を上回るまで生き残りました！',
+    mrwGuessHit: '🤯 お題を的中させた！',
+    mrwCaught: '🎯 Mr. White を確保',
+    mrwGuessTitle: (n) => `Mr. White (${n}) が逆転正解！🤯`,
+    mrwGuessReason: (w) => `お題「${w}」をズバリ当てて大逆転勝利！`,
+  },
+  ko: {
+    selfFast: '⚡ 스파이 자수 투표 (최고 속도!)',
+    selfVote: '🎯 스파이 자수 투표!',
+    voteFast: '⚡ 최고 속도 적중!',
+    vote2nd: '🎯 투표 적중 (2등)',
+    voteHit: '🎯 투표 적중',
+    caught: '검거됨',
+    voteMiss: '❌ 오답 투표',
+    civTitle: '시민 팀 승리! 🎉',
+    civReason: '스파이를 모두 찾았습니다! (1등 +3점, 2등 +2점, 그 외 +1점)',
+    badTeamWin: '😈 스파이 팀 승리',
+    badSurvived: '😈 끝까지 생존!',
+    spotFast: '⚡ 가장 빠른 눈치!',
+    spotHit: '🎯 스파이 의심 적중',
+    mrwWinTitle: 'Mr. White 완승! 🕵️‍♂️',
+    impWinTitle: '스파이 승리! 😈',
+    badWinReason: '스파이가 끝까지 살아남아 승리했습니다!',
+    mrwGuessHit: '🤯 제시어 정답 적중!',
+    mrwCaught: '🎯 Mr. White 검거',
+    mrwGuessTitle: (n) => `Mr. White (${n}) 역전 정답! 🤯`,
+    mrwGuessReason: (w) => `제시어 "${w}"를 정확히 맞춰 역전승했습니다!`,
+  },
+  zh: {
+    selfFast: '⚡ 臥底自投（最快！）',
+    selfVote: '🎯 臥底自投！',
+    voteFast: '⚡ 最快投中臥底！',
+    vote2nd: '🎯 投中臥底（第2名）',
+    voteHit: '🎯 投中臥底',
+    caught: '被抓包了',
+    voteMiss: '❌ 投錯人',
+    civTitle: '平民陣營獲勝！🎉',
+    civReason: '成功揪出所有臥底！（最快 +3分、第2名 +2分、其餘 +1分）',
+    badTeamWin: '😈 臥底陣營獲勝',
+    badSurvived: '😈 完美隱藏撐到最後！',
+    spotFast: '⚡ 最快看穿臥底！',
+    spotHit: '🎯 看穿臥底',
+    mrwWinTitle: 'Mr. White 騙過全場獲勝！🕵️‍♂️',
+    impWinTitle: '臥底獲勝！😈',
+    badWinReason: '臥底成功撐到平民人數不足以投票！',
+    mrwGuessHit: '🤯 猜中秘密詞彙！',
+    mrwCaught: '🎯 抓到 Mr. White',
+    mrwGuessTitle: (n) => `Mr. White (${n}) 逆轉猜中！🤯`,
+    mrwGuessReason: (w) => `精準猜出平民詞彙「${w}」，直接大逆轉獲勝！`,
+  },
+};
+
+function evaluateWinCondition(players, voteHistory, lang = 'th') {
+  const L = SCORING_I18N[lang] || SCORING_I18N.en;
   const alive = players.filter((p) => !p.eliminated);
   const aliveCivs = alive.filter((p) => p.role === 'civilian');
   const aliveImps = alive.filter((p) => p.role === 'imposter');
@@ -73,21 +187,21 @@ function evaluateWinCondition(players, voteHistory) {
       if (pts > 0) {
         pointsAwarded[p.id] = pts;
         if (isBad) {
-          scoreReasons[p.id] = rankIdx === 0 ? '⚡ รู้ตัวว่าเป็นสายลับ (ไวสุด!)' : '🎯 รู้ตัวว่าเป็นสายลับ!';
+          scoreReasons[p.id] = rankIdx === 0 ? L.selfFast : L.selfVote;
         } else {
           scoreReasons[p.id] =
-            rankIdx === 0 ? '⚡ โหวตถูกไวสุด!' : rankIdx === 1 ? '🎯 โหวตถูก (อันดับ 2)' : '🎯 โหวตถูก';
+            rankIdx === 0 ? L.voteFast : rankIdx === 1 ? L.vote2nd : L.voteHit;
         }
       } else {
         pointsAwarded[p.id] = 0;
-        scoreReasons[p.id] = isBad ? 'โดนจับได้' : '❌ โหวตพลาด';
+        scoreReasons[p.id] = isBad ? L.caught : L.voteMiss;
       }
     }
 
     return {
       team: 'civilian',
-      title: 'ฝ่ายชาวบ้านชนะ! 🎉',
-      reason: 'จับสายลับได้ครบแล้ว! (โหวตถูกไวสุด +3, อันดับสอง +2, อื่นๆ +1)',
+      title: L.civTitle,
+      reason: L.civReason,
       pointsAwarded,
       scoreReasons,
     };
@@ -107,24 +221,24 @@ function evaluateWinCondition(players, voteHistory) {
         pointsAwarded[p.id] = pts;
         scoreReasons[p.id] = p.eliminated
           ? rankIdx !== -1
-            ? '🎯 รู้ตัวว่าเป็นสายลับ!'
-            : '😈 ทีมสายลับชนะ'
-          : '😈 เนียนจนรอด!';
+            ? L.selfVote
+            : L.badTeamWin
+          : L.badSurvived;
       } else if (rankIdx !== -1) {
         const pts = rankIdx === 0 ? 2 : 1;
         pointsAwarded[p.id] = pts;
-        scoreReasons[p.id] = rankIdx === 0 ? '⚡ จับพิรุธถูกไวสุด!' : '🎯 จับพิรุธถูก';
+        scoreReasons[p.id] = rankIdx === 0 ? L.spotFast : L.spotHit;
       } else {
         pointsAwarded[p.id] = 0;
-        scoreReasons[p.id] = '❌ โหวตพลาด';
+        scoreReasons[p.id] = L.voteMiss;
       }
     }
 
     const onlyMrW = aliveImps.length === 0 && aliveMrW.length > 0;
     return {
       team: onlyMrW ? 'mrwhite' : 'imposter',
-      title: onlyMrW ? 'Mr. White เนียนจนชนะ! 🕵️‍♂️' : 'ฝ่าย Imposter ชนะ! 😈',
-      reason: 'สายลับอยู่รอดจนชาวบ้านเหลือจำนวนไม่พอจับแล้ว!',
+      title: onlyMrW ? L.mrwWinTitle : L.impWinTitle,
+      reason: L.badWinReason,
       pointsAwarded,
       scoreReasons,
     };
@@ -133,7 +247,8 @@ function evaluateWinCondition(players, voteHistory) {
   return null;
 }
 
-function buildMrWhiteGuessWin(players, guesser, civilianWord, voteHistory) {
+function buildMrWhiteGuessWin(players, guesser, civilianWord, voteHistory, lang = 'th') {
+  const L = SCORING_I18N[lang] || SCORING_I18N.en;
   const correctRanked = getDecisiveCorrectVotes(voteHistory);
   const pointsAwarded = {};
   const scoreReasons = {};
@@ -141,20 +256,20 @@ function buildMrWhiteGuessWin(players, guesser, civilianWord, voteHistory) {
   for (const p of players) {
     if (p.id === guesser.id) {
       pointsAwarded[p.id] = 4;
-      scoreReasons[p.id] = '🤯 เดาคำลับถูก!';
+      scoreReasons[p.id] = L.mrwGuessHit;
     } else if (p.role === 'civilian' && correctRanked.includes(p.id)) {
       pointsAwarded[p.id] = 1;
-      scoreReasons[p.id] = '🎯 จับ Mr. White ถูก';
+      scoreReasons[p.id] = L.mrwCaught;
     } else {
       pointsAwarded[p.id] = 0;
-      scoreReasons[p.id] = p.role === 'civilian' ? '❌ โหวตพลาด' : '';
+      scoreReasons[p.id] = p.role === 'civilian' ? L.voteMiss : '';
     }
   }
 
   return {
     team: 'mrwhite',
-    title: `Mr. White (${guesser.name}) เดาคำถูก! 🤯`,
-    reason: `เดาคำลับ "${civilianWord}" ได้เป๊ะๆ พลิกกลับมาชนะทันที!`,
+    title: L.mrwGuessTitle(guesser.name),
+    reason: L.mrwGuessReason(civilianWord),
     pointsAwarded,
     scoreReasons,
   };

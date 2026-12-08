@@ -422,7 +422,7 @@ function advanceSpeaker(room) {
 }
 
 function finalizeIfWon(room) {
-  const winner = evaluateWinCondition(room.players, room.voteHistory);
+  const winner = evaluateWinCondition(room.players, room.voteHistory, room.settings?.lang || 'en');
   if (!winner) return false;
   applyWinnerPoints(room.players, winner);
   room.winner = winner;
@@ -441,7 +441,7 @@ function handleMrWhiteGuessSubmit(room, player, guess) {
   const targetWord = String(room.currentPair.civilianWord || '').trim().toLowerCase();
 
   if (cleanGuess && cleanGuess === targetWord) {
-    const winner = buildMrWhiteGuessWin(room.players, player, room.currentPair.civilianWord, room.voteHistory);
+    const winner = buildMrWhiteGuessWin(room.players, player, room.currentPair.civilianWord, room.voteHistory, room.settings?.lang || 'en');
     applyWinnerPoints(room.players, winner);
     room.winner = winner;
     room.phase = 'full_gameover';
