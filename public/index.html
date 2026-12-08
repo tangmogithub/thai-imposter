@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ใครเนียน? — เกมทายคำสายลับฉบับคนไทย</title>
+  <title>Who’s Sus? — Social Deduction Word Game</title>
   <meta name="theme-color" content="#ff5a36" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=22" />
 </head>
 <body>
   <canvas id="confetti-canvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
@@ -41,11 +41,11 @@
         <h1 id="hero-title" class="hero-title">Who’s Sus<span>?</span></h1>
         <p id="hero-sub" class="hero-sub">Social deduction word game — Play solo with AI bots or invite friends online anywhere!</p>
         <div id="live-stats-bar" class="live-stats-bar">
-          <span>🟢 <span id="lbl-stat-online">ออนไลน์</span> <strong id="stat-online">0</strong> <span id="lbl-stat-punit">คน</span></span>
+          <span>🟢 <span id="lbl-stat-online">Online</span> <strong id="stat-online">0</strong> <span id="lbl-stat-punit">players</span></span>
           <span>·</span>
-          <span>🎮 <span id="lbl-stat-rounds">เล่นแล้ว</span> <strong id="stat-rounds">0</strong> <span id="lbl-stat-runit">รอบ</span></span>
+          <span>🎮 <span id="lbl-stat-rounds">Played</span> <strong id="stat-rounds">0</strong> <span id="lbl-stat-runit">rounds</span></span>
           <span>·</span>
-          <span>🏆 <span id="lbl-stat-score">แต้มคุณ</span> <strong id="stat-my-score">0</strong></span>
+          <span>🏆 <span id="lbl-stat-score">Your Score</span> <strong id="stat-my-score">0</strong></span>
         </div>
       </header>
 
@@ -53,129 +53,125 @@
       <div class="card barker-card">
         <div class="barker-avatar" aria-hidden="true">🎙️</div>
         <div class="barker-body">
-          <div class="barker-name">พิธีกร AI เรียกแขก</div>
-          <div id="barker-text" class="barker-text">เร่เข้ามาจ้าา! เกม "ใครเนียน?" รวมคำศัพท์ไทยแท้ เล่นคนเดียวกับบอท AI หรือชวนเพื่อนมาจับโป๊ะก็ได้ ฟรีไม่มีโฆษณา!</div>
+          <div id="lbl-barker-name" class="barker-name">AI Party Host</div>
+          <div id="barker-text" class="barker-text">Step right up! Play Solo with 20 witty AI characters or invite friends online — 100% free, zero ads!</div>
           <div class="barker-actions">
-            <button id="btn-barker-speak" type="button" class="btn btn-sm btn-yellow">🔊 ฟังพิธีกรพูด</button>
-            <button id="btn-barker-next" type="button" class="btn btn-sm btn-ghost">🎲 เปลี่ยนมุก</button>
+            <button id="btn-barker-speak" type="button" class="btn btn-sm btn-yellow">🔊 Hear Host</button>
+            <button id="btn-barker-next" type="button" class="btn btn-sm btn-ghost">🎲 Next Line</button>
           </div>
         </div>
       </div>
 
       <div class="card main-card">
         <div id="invite-banner" class="invite-banner hidden">
-          🎉 คุณได้รับเชิญเข้าห้อง <strong id="invite-room-code">----</strong> — ใส่ชื่อเล่นแล้วกดเข้าห้องเลย!
+          <span id="lbl-invite-prefix">🎉 You’re invited to room </span><strong id="invite-room-code">----</strong><span id="lbl-invite-suffix"> — Enter your nickname and jump in!</span>
         </div>
 
         <div class="field-group">
-          <label id="lbl-pick-avatar" class="field-label">เลือกตัวละครของคุณ</label>
+          <label id="lbl-pick-avatar" class="field-label">Choose Your Avatar</label>
           <div id="avatar-picker" class="avatar-picker"></div>
         </div>
 
         <div class="field-group">
-          <label id="lbl-nickname" class="field-label" for="input-name">ชื่อเล่น</label>
+          <label id="lbl-nickname" class="field-label" for="input-name">Nickname</label>
           <input
             id="input-name"
             type="text"
             class="input-lg"
-            placeholder="เช่น ปาล์ม, มายด์, พี่บิ๊ก..."
+            placeholder="e.g. Alex, Sam, Maya..."
             maxlength="18"
             autocomplete="off"
           />
         </div>
 
         <button id="btn-create-room" class="btn btn-primary btn-block btn-lg">
-          🎉 สร้างห้องใหม่ (ชวนเพื่อน)
+          🎉 Create Room (Invite Friends)
         </button>
 
         <button id="btn-play-solo" class="btn btn-yellow btn-block" style="margin-top: 10px; padding: 11px 16px;">
-          🤖 เล่นคนเดียวกับบอท AI ทันที!
+          🤖 Play Solo vs AI Bots!
         </button>
 
         <button id="btn-practice-mode" class="btn btn-purple btn-block btn-sm" style="margin-top: 8px;">
-          🎓 ไม่เคยเล่น? กดลองตาฝึกซ้อม 1 นาที!
+          🎓 First time? Try a 1-min AI Practice!
         </button>
 
-        <div class="divider"><span id="lbl-divider-join">หรือเข้าห้องเพื่อน</span></div>
+        <div class="divider"><span id="lbl-divider-join">Or Join a Friend’s Room</span></div>
 
         <div class="join-row">
           <input
             id="input-room-code"
             type="text"
             class="input-lg input-code"
-            placeholder="รหัส 4 ตัว"
+            placeholder="4-char code"
             maxlength="4"
             autocomplete="off"
           />
           <button id="btn-join-room" class="btn btn-secondary btn-lg">
-            เข้าห้อง 🚀
+            Join 🚀
           </button>
         </div>
       </div>
 
       <!-- Visual 3-Step Beginner Guide (Always accessible for new players) -->
       <div class="card beginner-card">
-        <div id="lbl-beginner-title" class="beginner-title">🌟 เพิ่งเคยเล่นครั้งแรก? เข้าใจใน 3 ขั้นตอน!</div>
+        <div id="lbl-beginner-title" class="beginner-title">🌟 First Time Playing? Learn in 3 Steps!</div>
         <div class="beginner-steps">
           <div class="b-step">
             <div class="b-icon">🙈</div>
             <div>
-              <strong id="lbl-step1-t">1. แอบดูคำลับ</strong>
-              <div id="lbl-step1-d" class="b-desc">ทุกคนได้คำเดียวกัน (เช่น ขนมจีน) ยกเว้นสายลับ 1 คนที่ได้คำคล้าย (น้ำเงี้ยว)</div>
+              <strong id="lbl-step1-t">1. Peek Your Secret Word</strong>
+              <div id="lbl-step1-d" class="b-desc">Everyone gets the same word (e.g. Pizza) except 1 Imposter who gets a similar word (Burger)!</div>
             </div>
           </div>
           <div class="b-step">
             <div class="b-icon">💡</div>
             <div>
-              <strong id="lbl-step2-t">2. ใบ้สั้นๆ 2–4 คำ</strong>
-              <div id="lbl-step2-d" class="b-desc">ผลัดกันพูดใบ้ ห้ามพูดคำตรงๆ อย่าให้สายลับรู้ตัว!</div>
+              <strong id="lbl-step2-t">2. Drop a Short 2–4 Word Clue</strong>
+              <div id="lbl-step2-d" class="b-desc">Take turns giving subtle hints. Never say the word directly!</div>
             </div>
           </div>
           <div class="b-step">
             <div class="b-icon">🗳️</div>
             <div>
-              <strong id="lbl-step3-t">3. โหวตจับคนเนียน</strong>
-              <div id="lbl-step3-d" class="b-desc">โหวตถูกไวสุดรับ +3 แต้ม! โหวตผิดได้ 0 แต้มนะ</div>
+              <strong id="lbl-step3-t">3. Vote Out the Sus Player</strong>
+              <div id="lbl-step3-d" class="b-desc">Fastest accurate vote wins +3 pts! Wrong votes score 0 pts.</div>
             </div>
           </div>
         </div>
         <div class="donate-home-row">
-          <button id="btn-open-donate" type="button" class="btn btn-sm btn-ghost btn-block">☕ เลี้ยงกาแฟผู้พัฒนา</button>
+          <button id="btn-open-donate" type="button" class="btn btn-sm btn-ghost btn-block">☕ Buy the Dev a Coffee</button>
         </div>
       </div>
 
       <details class="card howto-card">
-        <summary>📖 กติกา & วิธีคิดคะแนน (อัปเดตล่าสุด)</summary>
-        <ol class="howto-list">
-          <li><strong>บทบาท:</strong> 🏡 <strong>ชาวบ้าน</strong> ได้คำเดียวกัน (เช่น <em>ขนมจีน</em>), 😈 <strong>Imposter</strong> ได้คำคล้าย (เช่น <em>น้ำเงี้ยว</em>) โดยไม่รู้ตัว, 🕵️ <strong>Mr. White</strong> ไม่มีคำลับเลย ต้องเนียนเดาเอาเอง</li>
-          <li><strong>เล่นได้ทุกจำนวนคน:</strong> เล่นกับคนจริงล้วน (0 บอท), เล่นคนเดียว หรือ 2 คนเติม <strong>🤖 บอท AI (0–5 ตัว)</strong> ได้ตามใจ</li>
-          <li><strong>ใบ้คำ & แชทจับผิด:</strong> กดค้างที่การ์ดเพื่อแอบดูคำลับ เมื่อถึงตาคุณช่องแชทจะเปลี่ยนเป็นปุ่ม <strong>💡 ส่งคำใบ้</strong> (พิมพ์หรือกดไมค์ 🎤 พูดไทยได้) และกด <strong>↩️ Reply</strong> เถียงกับเพื่อนหรือบอทได้ตลอด</li>
-          <li><strong>การโหวต & คิดคะแนนจริง:</strong> โหวตใครก็ได้ (รวมถึงโหวตตัวเองถ้ารู้ตัวว่าเป็นสายลับ!)
-            <br />• <strong>โหวตถูกตัวสายลับ:</strong> ไวสุดอันดับ 1 ได้ <strong>+3 แต้ม</strong> · อันดับ 2 ได้ <strong>+2 แต้ม</strong> · อันดับ 3+ ได้ <strong>+1 แต้ม</strong>
-            <br />• <strong>โหวตพลาด:</strong> ได้ <strong>0 แต้ม</strong> (แม้ทีมจะชนะก็ตาม!)
-            <br />• <strong>สายลับอยู่รอดจนชนะ:</strong> ได้ <strong>+3 แต้ม</strong> · <strong>Mr. White เดาคำถูก:</strong> พลิกชนะรับ <strong>+4 แต้ม</strong>
-          </li>
+        <summary id="lbl-howto-summary">📖 Full Rules & Scoring Guide</summary>
+        <ol id="howto-list" class="howto-list">
+          <li><strong>Roles:</strong> 🏡 <strong>Civilians</strong> share the same word (e.g. <em>Pizza</em>), 😈 <strong>Imposter</strong> gets a sneaky lookalike word (e.g. <em>Burger</em>), 🕵️ <strong>Mr. White</strong> gets no word and has to bluff!</li>
+          <li><strong>Any Group Size:</strong> Play all-human (0 bots), solo, or add <strong>🤖 AI Bots (0–5)</strong> anytime.</li>
+          <li><strong>Clues & Banter:</strong> Hold the secret card to peek. On your turn, hit <strong>💡 Send Clue</strong> (type or tap 🎤 Voice) and use <strong>↩️ Reply</strong> to roast friends or bots.</li>
+          <li><strong>Voting & Speed Scoring:</strong> Vote anyone (even yourself if you’re the Imposter!).<br />• <strong>Correct Imposter Vote:</strong> Fastest #1 gets <strong>+3 pts</strong> · #2 gets <strong>+2 pts</strong> · #3+ gets <strong>+1 pt</strong><br />• <strong>Wrong Vote:</strong> <strong>0 pts</strong> (even if your team wins!)<br />• <strong>Imposter Survives:</strong> <strong>+3 pts</strong> · <strong>Mr. White Correct Guess:</strong> <strong>+4 pts</strong></li>
         </ol>
       </details>
 
       <!-- Install PWA Card (shown on Android/Chrome/Edge & iOS Safari when not installed) -->
       <div id="install-card" class="card install-card hidden">
         <div class="install-card-info">
-          <img src="/icon-192.png" alt="ใครเนียน?" class="install-icon" />
+          <img src="/icon-192.png" alt="App Icon" class="install-icon" />
           <div>
-            <div class="install-title">ติดตั้ง "ใครเนียน?" ลงเครื่อง</div>
-            <div class="install-sub">เปิดเล่นเต็มจอจากหน้าโฮมได้ทันที ไม่ต้องพิมพ์ลิงก์ใหม่!</div>
+            <div id="lbl-install-title" class="install-title">Install App</div>
+            <div id="lbl-install-sub" class="install-sub">Launch fullscreen from your home screen anytime!</div>
           </div>
         </div>
-        <button id="btn-install-app" class="btn btn-mint btn-block">📲 ติดตั้งแอปลงเครื่อง</button>
+        <button id="btn-install-app" class="btn btn-mint btn-block">📲 Install App</button>
       </div>
     </section>
 
     <!-- ==================== LOBBY SCREEN ==================== -->
     <section id="screen-lobby" class="screen">
       <div class="topbar">
-        <button id="btn-leave-lobby" class="btn-icon" title="ออกจากห้อง">← ออก</button>
-        <div class="topbar-title">ห้องรอเล่น</div>
+        <button id="btn-leave-lobby" class="btn-icon" title="Leave">← Leave</button>
+        <div id="lbl-lobby-title" class="topbar-title">Game Lobby</div>
         <div class="audio-pills">
           <button class="btn-icon bgm-toggle" title="เปิด/ปิดเพลง BGM">🎵</button>
           <button class="btn-icon tts-toggle" title="เปิด/ปิดเสียงพากย์ TTS">🗣️</button>
@@ -186,11 +182,11 @@
       <!-- Room Code Share Card -->
       <div class="card room-banner">
         <div class="room-banner-left">
-          <div class="room-label">รหัสห้อง (ส่งให้เพื่อนเลย!)</div>
+          <div id="lbl-room-code-label" class="room-label">Room Code (Share with friends!)</div>
           <div id="lobby-room-code" class="room-code-big">----</div>
         </div>
         <div class="room-banner-actions">
-          <button id="btn-copy-link" class="btn btn-sm btn-yellow">📋 ก๊อปลิงก์</button>
+          <button id="btn-copy-link" class="btn btn-sm btn-yellow">📋 Copy Link</button>
           <button id="btn-show-qr" class="btn btn-sm btn-purple">📱 QR Code</button>
         </div>
       </div>
@@ -198,15 +194,15 @@
       <!-- Players List + AI Bots -->
       <div class="card">
         <div class="card-header">
-          <h2>👥 ผู้เล่นในห้อง (<span id="lobby-player-count">0</span>)</h2>
-          <span id="ai-status-pill" class="hint-pill">🤖 บอทพร้อม</span>
+          <h2><span id="lbl-lobby-players">👥 Players in Room</span> (<span id="lobby-player-count">0</span>)</h2>
+          <span id="ai-status-pill" class="hint-pill">🤖 AI Ready</span>
         </div>
         <div id="lobby-players" class="players-grid"></div>
         <div id="bot-controls" class="bot-controls">
           <div class="bot-selector-row">
             <div>
-              <div class="setting-label">🤖 จำนวนบอท AI ช่วยเล่น</div>
-              <div id="bot-mode-hint" class="bot-mode-hint">0 ตัว = เล่นกับคนจริงเท่านั้น</div>
+              <div id="lbl-bot-count" class="setting-label">🤖 AI Bot Players</div>
+              <div id="bot-mode-hint" class="bot-mode-hint">0 = Humans only</div>
             </div>
             <div class="stepper" style="min-width: 112px;">
               <button type="button" id="btn-bot-minus" class="step-btn">−</button>
@@ -215,8 +211,8 @@
             </div>
           </div>
           <div class="bot-quick-row">
-            <button type="button" id="btn-humans-only" class="btn btn-sm btn-ghost">👥 คนจริงเท่านั้น (0)</button>
-            <button type="button" id="btn-fill-bots" class="btn btn-sm btn-yellow">⚡ เติมบอทให้ครบ 4 คน</button>
+            <button type="button" id="btn-humans-only" class="btn btn-sm btn-ghost">👥 Humans Only (0)</button>
+            <button type="button" id="btn-fill-bots" class="btn btn-sm btn-yellow">⚡ Fill AI Bots to 4</button>
           </div>
         </div>
       </div>
@@ -224,26 +220,26 @@
       <!-- Mode Switcher -->
       <div class="card">
         <div class="card-header">
-          <h2>🎮 เลือกโหมดการเล่น</h2>
-          <span id="host-only-badge" class="hint-pill">หัวหน้าห้องตั้งค่า</span>
+          <h2 id="lbl-lobby-mode">🎮 Game Mode</h2>
+          <span id="host-only-badge" class="hint-pill">Host</span>
         </div>
         <div class="mode-grid">
           <button id="mode-simple" class="mode-card active" data-mode="simple">
             <div class="mode-icon">⚡</div>
-            <div class="mode-name">โหมด Simple</div>
-            <div class="mode-desc">แจกคำด่วน + สุ่มคนเริ่มพูด คุยจับผิดกันหน้างานได้เลย ไม่ต้องกดหลายขั้น!</div>
+            <div id="lbl-mode-simple-name" class="mode-name">⚡ Simple Mode</div>
+            <div id="lbl-mode-simple-desc" class="mode-desc">Quick word deal + random starter. Discuss IRL or in chat!</div>
           </button>
           <button id="mode-full" class="mode-card" data-mode="full">
             <div class="mode-icon">🏆</div>
-            <div class="mode-name">โหมด Full Game</div>
-            <div class="mode-desc">จัดคิวพูด + จับเวลา + โหวตคัดออกในเว็บ + Mr. White เดาคำ + นับคะแนน!</div>
+            <div id="lbl-mode-full-name" class="mode-name">🏆 Full Game</div>
+            <div id="lbl-mode-full-desc" class="mode-desc">Turn queue + countdown timer + voting + Mr. White + speed points!</div>
           </button>
         </div>
 
         <!-- Role & Timer Settings -->
         <div class="settings-grid">
           <div class="setting-item">
-            <div class="setting-label">😈 จำนวน Imposter</div>
+            <div id="lbl-imp-count" class="setting-label">😈 Imposters</div>
             <div class="stepper">
               <button class="step-btn" data-setting="imposterCount" data-delta="-1">−</button>
               <span id="val-imposter">1</span>
@@ -251,7 +247,7 @@
             </div>
           </div>
           <div class="setting-item">
-            <div class="setting-label">🕵️ จำนวน Mr. White</div>
+            <div id="lbl-mrw-count" class="setting-label">🕵️ Mr. White</div>
             <div class="stepper">
               <button class="step-btn" data-setting="mrWhiteCount" data-delta="-1">−</button>
               <span id="val-mrwhite">0</span>
@@ -262,19 +258,19 @@
 
         <div id="full-mode-options" class="full-options hidden">
           <div class="setting-row">
-            <span class="setting-label">⏱️ เวลาพูดใบ้ต่อคน</span>
+            <span id="lbl-turn-sec" class="setting-label">⏱️ Turn Timer</span>
             <select id="select-turn-seconds" class="select-sm">
-              <option value="0">ไม่จับเวลา</option>
-              <option value="15">⚡ 15 วินาที (Blitz ด่วนนรก!)</option>
-              <option value="30">30 วินาที</option>
-              <option value="45" selected>45 วินาที</option>
-              <option value="60">60 วินาที</option>
-              <option value="90">90 วินาที</option>
+              <option value="0">No Timer</option>
+              <option value="15">⚡ 15s (Blitz!)</option>
+              <option value="30">30s</option>
+              <option value="45" selected>45s</option>
+              <option value="60">60s</option>
+              <option value="90">90s</option>
             </select>
           </div>
           <label class="checkbox-row">
             <input type="checkbox" id="check-imposter-first" />
-            <span>อนุญาตให้ Imposter / Mr. White พูดเป็นคนแรกได้</span>
+            <span id="lbl-imp-first">Allow Imposter / Mr. White to speak first</span>
           </label>
         </div>
       </div>
@@ -292,17 +288,17 @@
           </select>
         </div>
         <div class="card-header">
-          <h2>🗂️ หมวดคำศัพท์</h2>
-          <button id="btn-toggle-all-packs" class="btn-link">เลือกทั้งหมด</button>
+          <h2 id="lbl-lobby-packs">🗂️ Word Packs</h2>
+          <button id="btn-toggle-all-packs" class="btn-link">Select All</button>
         </div>
         <div id="packs-grid" class="packs-grid"></div>
 
         <!-- AI Theme Pack Generator -->
         <div class="ai-pack-box">
-          <div class="ai-pack-title">🤖 ให้ AI คิดชุดคำศัพท์ไทยตามธีมสดๆ</div>
+          <div id="lbl-ai-pack-title" class="ai-pack-title">🤖 AI Custom Theme Generator</div>
           <div class="ai-pack-row">
-            <input id="input-ai-theme" type="text" class="input-sm" placeholder="เช่น ของกินหน้าโรงเรียน, อนิเมะ, ดาราไทย..." maxlength="60" />
-            <button id="btn-gen-ai-pack" class="btn btn-sm btn-secondary">✨ คิดคำให้ที</button>
+            <input id="input-ai-theme" type="text" class="input-sm" placeholder="e.g. 90s Movies, Coffee Shop, Gaming..." maxlength="60" />
+            <button id="btn-gen-ai-pack" class="btn btn-sm btn-secondary">✨ Generate</button>
           </div>
         </div>
 
@@ -310,22 +306,22 @@
         <div class="custom-box">
           <div class="custom-header">
             <div>
-              <strong>✨ เพิ่มคำศัพท์เฉพาะกลุ่มเพื่อน (Custom)</strong>
-              <div class="custom-sub">ทุกคนช่วยกันแอบเพิ่มได้ ระบบจะไม่โชว์คำที่เพิ่มเพื่อกันสปอยล์! (ตอนนี้มี <span id="custom-count">0</span> คู่)</div>
+              <strong id="lbl-custom-title">✨ Add Inside-Joke Custom Pairs</strong>
+              <div class="custom-sub"><span id="lbl-custom-sub">Anyone can secretly add pairs without spoiling!</span> (<span id="custom-count">0</span>)</div>
             </div>
           </div>
           <div class="custom-inputs">
-            <input id="input-custom-a" type="text" class="input-sm" placeholder="คำที่ 1 (เช่น ขนมจีน)" maxlength="40" />
+            <input id="input-custom-a" type="text" class="input-sm" placeholder="Word 1" maxlength="40" />
             <span class="vs-badge">VS</span>
-            <input id="input-custom-b" type="text" class="input-sm" placeholder="คำที่ 2 (เช่น น้ำเงี้ยว)" maxlength="40" />
-            <button id="btn-add-custom" class="btn btn-sm btn-mint">+ เพิ่ม</button>
+            <input id="input-custom-b" type="text" class="input-sm" placeholder="Word 2" maxlength="40" />
+            <button id="btn-add-custom" class="btn btn-sm btn-mint">+ Add</button>
           </div>
           <div id="custom-controls" class="custom-controls hidden">
             <label class="checkbox-row">
               <input type="checkbox" id="check-custom-only" />
-              <span>เล่นเฉพาะคำ Custom ในห้องนี้เท่านั้น</span>
+              <span id="lbl-custom-only">Play Custom words only in this room</span>
             </label>
-            <button id="btn-clear-custom" class="btn-link danger">ล้างคำ Custom</button>
+            <button id="btn-clear-custom" class="btn-link danger">Clear Custom</button>
           </div>
         </div>
       </div>
@@ -363,11 +359,11 @@
           <span id="game-roles-chip" class="pack-chip subtle">😈 1 สายลับ</span>
         </div>
 
-        <div id="secret-card" class="secret-card" role="button" tabindex="0" aria-label="กดค้างเพื่อดูคำลับ">
+        <div id="secret-card" class="secret-card" role="button" tabindex="0" aria-label="Hold to peek secret word">
           <div class="secret-cover">
             <div class="secret-eye">🙈</div>
-            <div class="secret-prompt">กดค้างเพื่อแอบดูคำลับ</div>
-            <div class="secret-sub">ปล่อยมือแล้วคำจะซ่อนอัตโนมัติ กันเพื่อนแอบมอง!</div>
+            <div id="lbl-secret-prompt" class="secret-prompt">Hold to Peek Secret Word</div>
+            <div id="lbl-secret-sub" class="secret-sub">Release to hide instantly — keep it safe from prying eyes!</div>
           </div>
           <div class="secret-content">
             <div id="secret-role-hint" class="secret-role-hint">คำลับของคุณคือ</div>
@@ -393,20 +389,20 @@
       <!-- Live Clue Board & Online Discussion Chat -->
       <div id="chat-card" class="card chat-card">
         <div class="card-header">
-          <h2>💬 คำใบ้ & แชทจับผิดออนไลน์</h2>
-          <span class="hint-pill">แตะ 🔊 ฟังเสียง</span>
+          <h2 id="lbl-chat-title">💬 Clues & Live Banter</h2>
+          <span id="lbl-chat-audio-hint" class="hint-pill">Tap 🔊 to listen</span>
         </div>
         <div id="chat-feed" class="chat-feed">
-          <div class="chat-empty">ยังไม่มีข้อความ — พิมพ์หรือกดไมค์คุยกับเพื่อนและบอทได้เลย!</div>
+          <div class="chat-empty">No messages yet — type or tap the mic to chat with friends & bots!</div>
         </div>
         <div id="reply-preview" class="reply-preview hidden">
-          <div class="reply-preview-text">↩️ ตอบกลับ <strong id="reply-preview-name"></strong>: <span id="reply-preview-body"></span></div>
-          <button id="btn-cancel-reply" type="button" class="reply-cancel-btn" title="ยกเลิกการตอบกลับ">✕</button>
+          <div class="reply-preview-text">↩️ <strong id="reply-preview-name"></strong>: <span id="reply-preview-body"></span></div>
+          <button id="btn-cancel-reply" type="button" class="reply-cancel-btn" title="Cancel">✕</button>
         </div>
         <div class="chat-input-row">
-          <button id="btn-chat-mic" type="button" class="btn-mic" title="พูดภาษาไทย (Speech-to-Text)">🎤</button>
-          <input id="input-chat" type="text" class="input-sm" placeholder="พิมพ์แชทคุยปั่นหรือจับผิด..." maxlength="160" autocomplete="off" />
-          <button id="btn-send-chat" type="button" class="btn btn-sm btn-secondary">ส่ง</button>
+          <button id="btn-chat-mic" type="button" class="btn-mic" title="Voice Input (STT)">🎤</button>
+          <input id="input-chat" type="text" class="input-sm" placeholder="💬 Chat, bluff, or accuse someone..." maxlength="160" autocomplete="off" />
+          <button id="btn-send-chat" type="button" class="btn btn-sm btn-secondary">Send</button>
         </div>
       </div>
     </section>
@@ -477,7 +473,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/i18n.js?v=21"></script>
-  <script src="/app.js?v=21"></script>
+  <script src="/i18n.js?v=22"></script>
+  <script src="/app.js?v=22"></script>
 </body>
 </html>

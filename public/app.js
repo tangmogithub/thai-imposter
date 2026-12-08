@@ -6,6 +6,7 @@
 const socket = io();
 
 const AVATARS = ['🐱', '🐶', '🦊', '🐼', '🐸', '🐵', '🐯', '🦁', '🐮', '🐷', '🐰', '🐻', '🐙', '🦄', '🐤', '🦖'];
+let barkerIdx = 0;
 
 function getSessionId() {
   let id = localStorage.getItem('ti_session_id');
@@ -490,9 +491,9 @@ function updateAudioIcons() {
 }
 
 function roleLabelThai(role) {
-  if (role === 'imposter') return '😈 Imposter';
-  if (role === 'mrwhite') return '🕵️ Mr. White';
-  return '🏡 ชาวบ้าน';
+  if (role === 'imposter') return t('roleImp');
+  if (role === 'mrwhite') return t('roleMrW');
+  return t('roleCiv');
 }
 
 function applyUiLanguage(lang) {
@@ -519,6 +520,9 @@ function applyUiLanguage(lang) {
   setText('#lbl-stat-rounds', t('statRounds'));
   setText('#lbl-stat-runit', t('statRoundsUnit'));
   setText('#lbl-stat-score', t('statMyScore'));
+  setText('#lbl-barker-name', t('barkerName'));
+  setText('#btn-barker-speak', t('barkerSpeak'));
+  setText('#btn-barker-next', t('barkerNext'));
   setText('#lbl-pick-avatar', t('pickAvatar'));
   setText('#lbl-nickname', t('nicknameLabel'));
   setPlaceholder('#input-name', t('nicknamePlaceholder'));
@@ -536,12 +540,56 @@ function applyUiLanguage(lang) {
   setText('#lbl-step3-t', t('step3Title'));
   setText('#lbl-step3-d', t('step3Desc'));
   setText('#btn-open-donate', t('btnDonateOpen'));
+  setText('#lbl-howto-summary', t('howtoSummary'));
+  const howtoListEl = $('#howto-list');
+  if (howtoListEl && t('howtoHtml')) howtoListEl.innerHTML = t('howtoHtml');
+  setText('#lbl-invite-prefix', t('invitePrefix'));
+  setText('#lbl-invite-suffix', t('inviteSuffix'));
+  if (t('pageTitle')) document.title = t('pageTitle');
+  setText('#lbl-install-title', t('installTitle'));
+  setText('#lbl-install-sub', t('installSub'));
+  setText('#btn-install-app', t('btnInstall'));
   setText('#donate-modal-title', t('donateTitle'));
   setText('#donate-modal-sub', t('donateSub'));
   setText('#lbl-donate-pp', t('donatePromptPayTitle'));
   setText('#lbl-donate-global', t('donateGlobalTitle'));
   setText('#btn-close-donate', t('donateClose'));
+
+  // Lobby & Game static labels
+  setText('#lbl-lobby-title', t('lobbyTitle'));
+  setText('#btn-leave-lobby', t('btnLeave'));
+  setText('#lbl-room-code-label', t('roomCodeLabel'));
+  setText('#btn-copy-link', t('btnCopyLink'));
+  setText('#btn-show-qr', t('btnQr'));
+  setText('#lbl-lobby-players', t('lobbyPlayersTitle'));
+  setText('#lbl-bot-count', t('lobbyBotCountLabel'));
+  setText('#btn-humans-only', t('btnHumansOnly'));
+  setText('#btn-fill-bots', t('btnFillBots'));
+  setText('#lbl-lobby-mode', t('lobbyModeTitle'));
+  setText('#lbl-mode-simple-name', t('modeSimpleName'));
+  setText('#lbl-mode-simple-desc', t('modeSimpleDesc'));
+  setText('#lbl-mode-full-name', t('modeFullName'));
+  setText('#lbl-mode-full-desc', t('modeFullDesc'));
+  setText('#lbl-imp-count', t('lblImposterCount'));
+  setText('#lbl-mrw-count', t('lblMrWhiteCount'));
+  setText('#lbl-turn-sec', t('lblTurnSeconds'));
+  setText('#lbl-imp-first', t('lblAllowImpFirst'));
   setText('#lbl-room-lang', t('lobbyLangLabel'));
+  setText('#lbl-lobby-packs', t('lobbyPacksTitle'));
+  setText('#btn-toggle-all-packs', t('btnToggleAllPacks'));
+  setText('#lbl-ai-pack-title', t('aiPackTitle'));
+  setPlaceholder('#input-ai-theme', t('aiPackPlaceholder'));
+  setText('#btn-gen-ai-pack', t('btnGenAiPack'));
+  setText('#lbl-custom-title', t('customTitle'));
+  setText('#lbl-custom-sub', t('customSub'));
+  setText('#btn-add-custom', t('btnAddCustom'));
+  setText('#lbl-custom-only', t('lblCustomOnly'));
+  setText('#btn-clear-custom', t('btnClearCustom'));
+  setText('#waiting-host-msg', t('waitingHost'));
+  setText('#lbl-secret-prompt', t('secretPrompt'));
+  setText('#lbl-secret-sub', t('secretSub'));
+  setText('#lbl-chat-title', t('chatTitle'));
+  setText('#lbl-chat-audio-hint', t('chatAudioHint'));
 
   barkerIdx = 0;
   const barkerLines = t('barkerLines');
@@ -585,8 +633,8 @@ function initBarker() {
 // ==========================================
 function initHome() {
   const picker = $('#avatar-picker');
-  initBarker();
   applyUiLanguage(state.lang);
+  initBarker();
 
   $('#select-ui-lang')?.addEventListener('change', (e) => {
     playSound('pop');
@@ -1398,10 +1446,10 @@ function renderLobby(room) {
   $('#btn-start-game').disabled = connectedCount < 3;
   $('#btn-start-game').textContent =
     connectedCount < 3
-      ? `รอผู้เล่นอีก ${3 - connectedCount} คน (หรือกดเติมบอท AI)`
+      ? `(${connectedCount}/3)`
       : room.settings.mode === 'simple'
-      ? '⚡ แจกคำเริ่มเล่นทันที!'
-      : '🏆 เริ่มเกมโหมด Full Game!';
+      ? t('btnStartSimple')
+      : t('btnStartFull');
 }
 
 // ==========================================
@@ -1412,7 +1460,7 @@ function renderChatFeed(room) {
   if (!feed) return;
   const msgs = room.chat || [];
   if (msgs.length === 0) {
-    feed.innerHTML = `<div class="chat-empty">ยังไม่มีข้อความ — พิมพ์หรือกดไมค์คุยกับเพื่อนและบอทได้เลย!</div>`;
+    feed.innerHTML = `<div class="chat-empty">${escapeHtml(t('chatEmpty'))}</div>`;
     return;
   }
 
@@ -1551,18 +1599,18 @@ function updateUnifiedChatBar(room) {
   card.classList.toggle('is-clue-turn', isMyFullClueTurn);
 
   if (isMyFullClueTurn) {
-    input.placeholder = '💡 ถึงตาคุณ! พิมพ์หรือกดไมค์พูดคำใบ้สั้นๆ...';
-    btn.textContent = '💡 ส่งคำใบ้';
+    input.placeholder = t('chatPlaceholderTurn');
+    btn.textContent = t('btnSendClue');
     btn.classList.remove('btn-secondary');
     btn.classList.add('btn-primary');
   } else if (isSimpleClue) {
-    input.placeholder = '💡 พิมพ์หรือกดไมค์ส่งคำใบ้ในช่องนี้...';
-    btn.textContent = '💡 ส่งคำใบ้';
+    input.placeholder = t('chatPlaceholderSimple');
+    btn.textContent = t('btnSendClue');
     btn.classList.remove('btn-secondary');
     btn.classList.add('btn-primary');
   } else {
-    input.placeholder = '💬 พิมพ์แชทคุยปั่นหรือจับผิด...';
-    btn.textContent = 'ส่งแชท';
+    input.placeholder = t('chatPlaceholderFree');
+    btn.textContent = t('btnSendChat');
     btn.classList.remove('btn-primary');
     btn.classList.add('btn-secondary');
   }
@@ -2060,7 +2108,7 @@ function renderGameOver(panel, room, isHost) {
       </div>
 
       <div class="action-stack">
-        <button id="btn-share-card" class="btn btn-mint btn-block">📸 เซฟรูปสรุปผลแชร์เพื่อน</button>
+        <button id="btn-share-card" class="btn btn-mint btn-block">${escapeHtml(t('btnShareCard'))}</button>
       </div>
       <div class="donate-aftergame-box">
         <div class="donate-aftergame-text">${escapeHtml(t('afterGameTipText'))}</div>
@@ -2072,11 +2120,11 @@ function renderGameOver(panel, room, isHost) {
         isHost
           ? `
         <div class="action-stack">
-          <button id="btn-spin-penalty" class="btn btn-yellow btn-block">🎡 สุ่มบทลงโทษคนแพ้!</button>
-          <button id="btn-play-again" class="btn btn-primary btn-block btn-lg">🎲 เล่นรอบใหม่ทันที!</button>
-          <button id="btn-gameover-lobby" class="btn btn-ghost btn-block">⚙️ กลับห้องตั้งค่า</button>
+          <button id="btn-spin-penalty" class="btn btn-yellow btn-block">${escapeHtml(t('btnSpinPenalty'))}</button>
+          <button id="btn-play-again" class="btn btn-primary btn-block btn-lg">${escapeHtml(t('btnPlayAgain'))}</button>
+          <button id="btn-gameover-lobby" class="btn btn-ghost btn-block">${escapeHtml(t('btnBackLobby'))}</button>
         </div>`
-          : `<div class="waiting-banner" style="margin-top:14px;">รอหัวหน้าห้องเริ่มรอบใหม่...</div>`
+          : `<div class="waiting-banner" style="margin-top:14px;">${escapeHtml(t('waitingHost'))}</div>`
       }
     </div>
   `;
@@ -2114,6 +2162,10 @@ socket.on('room_state', (room) => {
   state.lastPhase = room.phase;
   state.lastSpeakerId = room.currentSpeakerId;
 
+  // Sync room language to UI if user hasn't forced a different one or when room language changes
+  if (room.settings?.lang && room.settings.lang !== state.lang && prevPhase === null) {
+    applyUiLanguage(room.settings.lang);
+  }
   // Remember played word pair on this device so future rooms avoid repeating it
   if (room.packInfo?.pairKey) {
     rememberPairKey(room.packInfo.pairKey);

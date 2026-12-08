@@ -27,11 +27,31 @@ const BOT_PERSONAS = [
 ];
 
 const LANG_META = {
-  th: { label: 'Thai (ภาษาไทย)', exampleClues: '"สีส้ม", "กินร้อนๆ", "คนแน่น"' },
-  en: { label: 'English', exampleClues: '"very hot", "morning ritual", "crispy"' },
-  ja: { label: 'Japanese (日本語)', exampleClues: '"あつい", "定番", "行列"' },
-  ko: { label: 'Korean (한국어)', exampleClues: '"따뜻해", "인기많음", "매콤"' },
-  zh: { label: 'Traditional Chinese (繁體中文)', exampleClues: '"熱熱的", "超常見", "排隊"' },
+  th: {
+    label: 'Natural Casual Thai (ภาษาพูดวัยรุ่นไทย/มีแสลง)',
+    slangGuide: 'Use authentic spoken Thai & modern Thai slang naturally (e.g. ชิลๆ, จึ้ง, ตัวมัม, ปั่น, ฟีลนี้, โป๊ะ), NEVER formal textbook Thai.',
+    exampleClues: '"ฟีลตัวมัม", "กินตอนดึก", "สายปั่น", "ช็อตฟีลเลย"',
+  },
+  en: {
+    label: 'Natural Gen-Z / Everyday Spoken English',
+    slangGuide: 'Use natural casual English & modern slang (e.g. lowkey, vibe, sus, iconic, no cap, main character), NEVER stiff textbook English.',
+    exampleClues: '"lowkey iconic", "pure chaos", "weekend vibe", "highkey addictive"',
+  },
+  ja: {
+    label: 'Natural Casual Japanese (日本の若者言葉・タメ口)',
+    slangGuide: 'Use natural spoken Japanese & modern slang (e.g. エモい, ガチ, それな, 沼る, 定番, バズ), NEVER stiff keigo.',
+    exampleClues: '"エモすぎ", "ガチ定番", "沼るやつ", "深夜の誘惑"',
+  },
+  ko: {
+    label: 'Natural Casual Korean (한국 MZ 반말/구어체 슬랭)',
+    slangGuide: 'Use natural spoken Korean & MZ slang (e.g. 존맛, 갓생, 킹받네, 레전드, 국룰), NEVER stiff formal sentences.',
+    exampleClues: '"완전 국룰", "MZ 취향", "야식 각", "텐션 미침"',
+  },
+  zh: {
+    label: 'Natural Casual Traditional Chinese (台灣流行口語/網路梗)',
+    slangGuide: 'Use natural Taiwanese/Chinese casual slang (e.g. 超香, 暈船, 社死, 必點, 很懂, 經典款), NEVER stiff written prose.',
+    exampleClues: '"宵夜首選", "超經典款", "直接暈船", "排隊名店"',
+  },
 };
 
 function getBotDisplayName(persona, lang = 'th') {
@@ -193,6 +213,7 @@ async function generateBotClue({ bot, word, isMrWhite, isImposter, packName, clu
   const systemPrompt = `You are a pro player in the social deduction word game "Who is the Spy / Undercover".
 Character: ${bot.name} (${bot.style})
 Output Language: MUST be strictly in ${meta.label}.
+Cultural Tone: ${meta.slangGuide}
 
 Pro Rules:
 1. Give a VERY SHORT clue: 2–5 words only (e.g. ${meta.exampleClues}). NEVER write a full sentence.
@@ -315,7 +336,7 @@ async function generateThemeWordPairs({ theme, count = 5, lang = 'th' }) {
       {
         role: 'system',
         content: `You design word pairs for the party game "Undercover / Who is the Spy" in ${meta.label}.
-Create ${count} culturally natural, closely related word pairs for the given theme.
+Create ${count} culturally natural, modern, witty word pairs (slang & pop culture welcome!) for the given theme.
 Reply ONLY with a JSON Array: [{"wordA":"...","wordB":"..."}]`,
       },
       { role: 'user', content: `Theme: "${cleanTheme}" (Language: ${meta.label})` },
@@ -410,7 +431,7 @@ async function generateBotChatReply({ bot, senderName, userMessage, word, isMrWh
     [
       {
         role: 'system',
-        content: `You are ${bot.name} (${bot.style}) in a party word game. Reply playfully in ${meta.label} (max 15 words). NEVER reveal your secret word or role.`,
+        content: `You are ${bot.name} (${bot.style}) in a party word game. Reply playfully in ${meta.label} (${meta.slangGuide}) in max 15 words. NEVER reveal your secret word or role.`,
       },
       {
         role: 'user',
