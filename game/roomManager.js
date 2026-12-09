@@ -38,6 +38,7 @@ function createRoomObject(existingRooms, hostPlayer, initialLang = 'en') {
     players: [hostPlayer],
     settings: {
       lang,
+      isPublic: false,
       mode: 'simple',
       selectedPacks: Object.keys(packs),
       useCustomOnly: false,

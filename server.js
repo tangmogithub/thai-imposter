@@ -29,6 +29,7 @@ const {
   buildMrWhiteGuessWin,
   applyWinnerPoints,
 } = require('./game/scoring');
+const { computePartyAwards } = require('./game/awards');
 const { mergeDeviceSeenKeys, pickWordPair } = require('./game/wordPicker');
 const {
   AVATARS,
@@ -122,6 +123,26 @@ app.get('/api/donate-qr', async (req, res) => {
 });
 
 app.get('/api/stats', (_req, res) => res.json(getLiveStats()));
+
+app.get('/api/public-rooms', (_req, res) => {
+  const list = [];
+  for (const room of rooms.values()) {
+    if (
+      room.settings?.isPublic &&
+      room.phase === 'lobby' &&
+      room.players.length < 16 &&
+      room.players.some((p) => !p.isBot && p.connected)
+    ) {
+      list.push({
+        code: room.code,
+        lang: room.settings.lang,
+        playerCount: room.players.length,
+        mode: room.settings.mode,
+      });
+    }
+  }
+  res.json({ count: list.length, rooms: list });
+});
 
 app.get('/api/status', (_req, res) => {
   res.json({
@@ -425,6 +446,7 @@ function finalizeIfWon(room) {
   const winner = evaluateWinCondition(room.players, room.voteHistory, room.settings?.lang || 'en');
   if (!winner) return false;
   applyWinnerPoints(room.players, winner);
+  winner.awards = computePartyAwards(room.players, room.voteHistory, winner, room.settings?.lang || 'en');
   room.winner = winner;
   room.phase = 'full_gameover';
   // Only release bot teasing comments ONCE the game is actually over & revealed!
@@ -443,6 +465,7 @@ function handleMrWhiteGuessSubmit(room, player, guess) {
   if (cleanGuess && cleanGuess === targetWord) {
     const winner = buildMrWhiteGuessWin(room.players, player, room.currentPair.civilianWord, room.voteHistory, room.settings?.lang || 'en');
     applyWinnerPoints(room.players, winner);
+    winner.awards = computePartyAwards(room.players, room.voteHistory, winner, room.settings?.lang || 'en');
     room.winner = winner;
     room.phase = 'full_gameover';
     broadcastRoom(room);
@@ -697,6 +720,85 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+  socket.on('quick_match', ({ sessionId, name, avatar, seenPairKeys, lang }, cb = () => {}) => {
+    const cleanName = String(name || '').trim().slice(0, 18) || 'Player';
+    const targetLang = normalizeLang(lang || 'en');
+    const pid = sessionId || socket.id;
+
+    const candidates = [];
+    for (const r of rooms.values()) {
+      if (
+        r.settings?.isPublic &&
+        r.phase === 'lobby' &&
+        r.players.length < 16 &&
+        r.players.some((p) => !p.isBot && p.connected)
+      ) {
+        candidates.push(r);
+      }
+    }
+    // Prefer matching language, then fuller rooms
+    candidates.sort((a, b) => {
+      const aMatch = a.settings.lang === targetLang ? 1 : 0;
+      const bMatch = b.settings.lang === targetLang ? 1 : 0;
+      if (aMatch !== bMatch) return bMatch - aMatch;
+      return b.players.length - a.players.length;
+    });
+
+    const match = candidates[0];
+    if (match) {
+      mergeDeviceSeenKeys(match, seenPairKeys);
+      const existing = match.players.find((p) => p.id === pid && !p.isBot);
+      if (existing) {
+        existing.socketId = socket.id;
+        existing.connected = true;
+        existing.name = cleanName;
+        if (avatar) existing.avatar = avatar;
+      } else {
+        match.players.push({
+          id: pid,
+          socketId: socket.id,
+          name: cleanName,
+          avatar: avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)],
+          isBot: false,
+          connected: true,
+          score: 0,
+          role: null,
+          word: null,
+          eliminated: false,
+        });
+        globalStats.totalPlayersJoined += 1;
+      }
+      socket.join(match.code);
+      cb({ ok: true, code: match.code, matchedExisting: true });
+      broadcastRoom(match);
+      return;
+    }
+
+    // No open public room yet -> create one
+    const player = {
+      id: pid,
+      socketId: socket.id,
+      name: cleanName,
+      avatar: avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)],
+      isBot: false,
+      connected: true,
+      score: 0,
+      role: null,
+      word: null,
+      eliminated: false,
+    };
+    const room = createRoomObject(rooms, player, targetLang);
+    room.settings.isPublic = true;
+    room.settings.mode = 'full';
+    rooms.set(room.code, room);
+    globalStats.totalRoomsCreated += 1;
+    globalStats.totalPlayersJoined += 1;
+    mergeDeviceSeenKeys(room, seenPairKeys);
+    socket.join(room.code);
+    cb({ ok: true, code: room.code, matchedExisting: false });
+    broadcastRoom(room);
+  });
+
   socket.on('set_bot_count', ({ count }, cb = () => {}) => {
     const found = findPlayerRoom(socket.id);
     if (!found) return cb({ error: 'ไม่พบห้อง' });
@@ -775,6 +877,7 @@ io.on('connection', (socket) => {
     if (typeof patch.mrWhiteCount === 'number') s.mrWhiteCount = Math.max(0, Math.min(3, Math.floor(patch.mrWhiteCount)));
     if (typeof patch.turnSeconds === 'number') s.turnSeconds = Math.max(0, Math.min(180, Math.floor(patch.turnSeconds)));
     if (typeof patch.allowImposterFirst === 'boolean') s.allowImposterFirst = patch.allowImposterFirst;
+    if (typeof patch.isPublic === 'boolean') s.isPublic = patch.isPublic;
     cb({ ok: true });
     broadcastRoom(found.room);
   });

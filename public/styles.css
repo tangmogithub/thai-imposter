@@ -2010,3 +2010,60 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   font-size: 0.8rem;
   color: var(--ink);
 }
+
+/* Party Awards & Urgent Timer */
+.awards-box {
+  background: #fffbeb;
+  border: 2.5px solid var(--border-ink, #1a163a);
+  border-radius: 16px;
+  padding: 12px;
+  margin: 12px 0 14px;
+  box-shadow: 3px 3px 0 #1a163a;
+}
+.awards-title {
+  font-family: 'Kanit', sans-serif;
+  font-weight: 800;
+  font-size: 0.96rem;
+  margin-bottom: 8px;
+  color: #1a163a;
+}
+.awards-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.award-pill {
+  flex: 1 1 130px;
+  min-width: 0;
+  background: #ffffff;
+  border: 2px solid #1a163a;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.award-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #d97706;
+}
+.award-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timer-bar-fill.urgent {
+  background: #ef4444 !important;
+}
+.timer-text.urgent {
+  color: #ef4444 !important;
+  font-weight: 800;
+  animation: pulseUrgent 0.6s infinite alternate;
+}
+@keyframes pulseUrgent {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}

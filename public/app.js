@@ -537,6 +537,7 @@ function applyUiLanguage(lang) {
   setText('#btn-create-room', t('btnCreate'));
   setText('#btn-play-solo', t('btnSolo'));
   setText('#btn-practice-mode', t('btnPractice'));
+  setText('#btn-quick-match', t('btnQuickMatch'));
   setText('#lbl-divider-join', t('dividerJoin'));
   setPlaceholder('#input-room-code', t('codePlaceholder'));
   setText('#btn-join-room', t('btnJoin'));
@@ -582,6 +583,7 @@ function applyUiLanguage(lang) {
   setText('#lbl-mrw-count', t('lblMrWhiteCount'));
   setText('#lbl-turn-sec', t('lblTurnSeconds'));
   setText('#lbl-imp-first', t('lblAllowImpFirst'));
+  setText('#lbl-public-room', t('lblPublicRoom'));
   setText('#lbl-room-lang', t('lobbyLangLabel'));
   setText('#lbl-lobby-packs', t('lobbyPacksTitle'));
   setText('#btn-toggle-all-packs', t('btnToggleAllPacks'));
@@ -759,6 +761,28 @@ function initHome() {
             if (stRes?.ok) showToast(t('toastPracticeReady'));
           });
         });
+      }
+    );
+  });
+
+  // 1-Tap Quick Match (Public Rooms)
+  $('#btn-quick-match')?.addEventListener('click', () => {
+    const name = $('#input-name').value.trim() || 'Player';
+    state.name = name;
+    $('#input-name').value = name;
+    localStorage.setItem('ti_name', name);
+    playSound('pop');
+    socket.emit(
+      'quick_match',
+      { sessionId: state.sessionId, name, avatar: state.avatar, seenPairKeys: getSeenPairKeys(), lang: state.lang },
+      (res) => {
+        if (res.error) return showToast(res.error);
+        saveRoomUrl(res.code);
+        showToast(
+          res.matchedExisting
+            ? tf('toastQuickJoined', { code: res.code })
+            : tf('toastQuickCreated', { code: res.code })
+        );
       }
     );
   });
@@ -1074,6 +1098,12 @@ function initLobbyEvents() {
   $('#check-imposter-first').addEventListener('change', (e) => {
     if (!state.room?.me?.isHost) return;
     socket.emit('update_settings', { allowImposterFirst: e.target.checked });
+  });
+
+  $('#check-public-room')?.addEventListener('change', (e) => {
+    if (!state.room?.me?.isHost) return;
+    playSound('pop');
+    socket.emit('update_settings', { isPublic: e.target.checked });
   });
 
   $('#btn-toggle-all-packs').addEventListener('click', () => {
@@ -1410,6 +1440,10 @@ function renderLobby(room) {
   $('#select-turn-seconds').disabled = !isHost;
   $('#check-imposter-first').checked = Boolean(room.settings.allowImposterFirst);
   $('#check-imposter-first').disabled = !isHost;
+  if ($('#check-public-room')) {
+    $('#check-public-room').checked = Boolean(room.settings.isPublic);
+    $('#check-public-room').disabled = !isHost;
+  }
 
   if ($('#select-room-lang')) {
     $('#select-room-lang').value = room.settings.lang || 'en';
@@ -1886,8 +1920,14 @@ function renderFullSpeaking(panel, room, isHost) {
       const pct = Math.max(0, Math.min(100, (leftMs / (totalSec * 1000)) * 100));
       const fill = $('#timer-bar-fill');
       const text = $('#timer-text');
-      if (fill) fill.style.width = `${pct}%`;
-      if (text) text.textContent = leftSec > 0 ? tf('leftSec', { s: leftSec }) : t('timesUp');
+      if (fill) {
+        fill.style.width = `${pct}%`;
+        fill.classList.toggle('urgent', leftSec > 0 && leftSec <= 5);
+      }
+      if (text) {
+        text.textContent = leftSec > 0 ? tf('leftSec', { s: leftSec }) : t('timesUp');
+        text.classList.toggle('urgent', leftSec > 0 && leftSec <= 5);
+      }
       if (leftSec > 0 && leftSec <= 10 && leftSec !== lastTickSec) {
         lastTickSec = leftSec;
         playSound(leftSec <= 3 ? 'tick_urgent' : 'tick');
@@ -2091,6 +2131,26 @@ function renderGameOver(panel, room, isHost) {
       <div class="card-header">
         <h2>${escapeHtml(t('scoreTableTitle'))}</h2>
       </div>
+      ${
+        Array.isArray(w.awards) && w.awards.length > 0
+          ? `<div class="awards-box">
+              <div class="awards-title">${escapeHtml(t('awardsTitle'))}</div>
+              <div class="awards-grid">
+                ${w.awards
+                  .map(
+                    (a) => `<div class="award-pill">
+                      <span style="font-size:1.35rem;">${escapeHtml(a.avatar || '🏅')}</span>
+                      <div style="min-width:0;">
+                        <div class="award-badge">${escapeHtml(a.badge)}</div>
+                        <div class="award-name">${escapeHtml(a.name)}</div>
+                      </div>
+                    </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
       <div class="reveal-list">
         ${ranked
           .map((p, idx) => {
