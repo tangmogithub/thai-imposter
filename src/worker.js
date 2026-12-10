@@ -37,6 +37,9 @@ function withSecurityHeaders(res, pathname = '') {
   ) {
     next.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
   }
+  if (/\.(png|jpg|jpeg|webp|svg)$/i.test(pathname)) {
+    next.headers.set('Access-Control-Allow-Origin', '*');
+  }
   return next;
 }
 
