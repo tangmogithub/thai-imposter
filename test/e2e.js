@@ -1,7 +1,7 @@
 const { io } = require('socket.io-client');
 const assert = require('assert');
 
-const TARGET_URL = process.env.TARGET_URL || 'https://thai-imposter-web-production.up.railway.app';
+const TARGET_URL = process.env.TARGET_URL || 'https://sus.tangmo.top';
 
 class BotPlayer {
   constructor(name, avatar) {
