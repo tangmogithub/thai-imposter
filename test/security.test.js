@@ -140,7 +140,13 @@ async function runIntegrationChecks(baseUrl) {
     'strict-origin-when-cross-origin',
     'Missing Referrer-Policy: strict-origin-when-cross-origin'
   );
-  console.log('✅ 2. Security headers present on /api/status');
+  assert(
+    String(statusRes.headers['cache-control'] || '').includes('no-store'),
+    'Missing Cache-Control: no-store on /api/status'
+  );
+  const statusJson = JSON.parse(statusRes.body);
+  assert(typeof statusJson.appVersion === 'string' && statusJson.appVersion.length > 0, 'Missing appVersion on /api/status');
+  console.log('✅ 2. Security & no-store headers + appVersion present on /api/status');
 
   // 3. /api/qr rejects external arbitrary URLs, accepts own origin
   const evilQr = await rawHttpRequest(`${origin}/api/qr?url=${encodeURIComponent('https://evil.com/phish')}`);

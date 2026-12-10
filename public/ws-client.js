@@ -129,7 +129,14 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(bodyPayload),
         });
-        const data = await res.json();
+        const text = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(text);
+        } catch (_) {
+          if (cb) cb({ error: `Server error (${res.status}) — please refresh` });
+          return;
+        }
         if (data.error) {
           if (cb) cb({ error: data.error });
           return;
@@ -139,7 +146,8 @@
         }
         if (cb) cb(data);
       } catch (err) {
-        if (cb) cb({ error: 'Network error — please try again' });
+        console.error('[ws-client] room action failed:', endpoint, err);
+        if (cb) cb({ error: `Network error (${err?.message || 'offline'}) — please try again` });
       }
     }
 

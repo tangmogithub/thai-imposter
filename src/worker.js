@@ -8,11 +8,14 @@ import { LobbyDO } from './lobbyDO.js';
 
 export { RoomDO, LobbyDO };
 
+const APP_VERSION = 'v32';
+
 function jsonRes(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -20,11 +23,20 @@ function jsonRes(data, status = 200) {
   });
 }
 
-function withSecurityHeaders(res) {
+function withSecurityHeaders(res, pathname = '') {
   const next = new Response(res.body, res);
   next.headers.set('X-Content-Type-Options', 'nosniff');
   next.headers.set('X-Frame-Options', 'DENY');
   next.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (
+    pathname === '/' ||
+    pathname === '/index.html' ||
+    pathname === '/sw.js' ||
+    pathname === '/manifest.webmanifest' ||
+    /\.(js|css|html)$/i.test(pathname)
+  ) {
+    next.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+  }
   return next;
 }
 
@@ -131,6 +143,7 @@ export default {
       const stats = await lobby.getStats();
       return jsonRes({
         ok: true,
+        appVersion: APP_VERSION,
         runtime: 'cloudflare-workers',
         aiConfigured: isAiConfigured(),
         aiStatus: getAiStatus(),
@@ -258,7 +271,7 @@ export default {
     // Static assets (public/)
     if (env.ASSETS) {
       const assetRes = await env.ASSETS.fetch(request);
-      return withSecurityHeaders(assetRes);
+      return withSecurityHeaders(assetRes, path);
     }
     return new Response('Not found', { status: 404 });
   },

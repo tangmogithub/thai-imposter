@@ -2358,6 +2358,31 @@ socket.on('connect', () => {
 // ==========================================
 let deferredInstallPrompt = null;
 
+const APP_VERSION = 'v32';
+
+async function checkAppVersionAndClearCache() {
+  try {
+    const res = await fetch(`/api/status?_=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data?.appVersion || data.appVersion === APP_VERSION) return;
+
+    const reloadKey = `ti_reloaded_${data.appVersion}`;
+    if (sessionStorage.getItem(reloadKey)) return;
+    sessionStorage.setItem(reloadKey, '1');
+
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+    }
+    window.location.reload();
+  } catch (_) {}
+}
+
 function initPWA() {
   if ('serviceWorker' in navigator) {
     let swReloading = false;
@@ -2369,10 +2394,26 @@ function initPWA() {
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
         reg.update().catch(() => {});
       })
       .catch(() => {});
   }
+
+  checkAppVersionAndClearCache();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkAppVersionAndClearCache();
+    }
+  });
 
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
