@@ -11,8 +11,21 @@ export { RoomDO, LobbyDO };
 function jsonRes(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    },
   });
+}
+
+function withSecurityHeaders(res) {
+  const next = new Response(res.body, res);
+  next.headers.set('X-Content-Type-Options', 'nosniff');
+  next.headers.set('X-Frame-Options', 'DENY');
+  next.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  return next;
 }
 
 async function svgQrDataUrl(text, darkColor = '#1e1b4b') {
@@ -31,8 +44,23 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // WebSocket upgrade -> route directly to RoomDO(code)
+    // WebSocket upgrade -> CSWSH Origin check + route directly to RoomDO(code)
     if (path === '/ws') {
+      const origin = request.headers.get('Origin');
+      if (origin) {
+        let originUrl;
+        try {
+          originUrl = new URL(origin);
+        } catch (_) {
+          return new Response('Forbidden origin', { status: 403 });
+        }
+        const isLocalDev = !request.headers.get('cf-ray');
+        const sameOrigin = originUrl.origin === url.origin;
+        const localMatch = isLocalDev && /^(127\.0\.0\.1|localhost)$/i.test(originUrl.hostname);
+        if (!sameOrigin && !localMatch) {
+          return new Response('Forbidden origin', { status: 403 });
+        }
+      }
       const code = (url.searchParams.get('room') || '').trim().toUpperCase();
       if (!code) return new Response('Missing room code', { status: 400 });
       const stub = env.ROOM_DO.getByName(code);
@@ -73,7 +101,18 @@ export default {
 
     if (path === '/api/qr' && request.method === 'GET') {
       const qrUrl = String(url.searchParams.get('url') || '');
-      if (!qrUrl || qrUrl.length > 500) return jsonRes({ error: 'Invalid URL' }, 400);
+      let parsedQr;
+      try {
+        parsedQr = new URL(qrUrl);
+      } catch (_) {
+        return jsonRes({ error: 'Invalid URL' }, 400);
+      }
+      const isLocalDev = !request.headers.get('cf-ray');
+      const allowedHost =
+        parsedQr.origin === url.origin ||
+        parsedQr.hostname === 'sus.tangmo.top' ||
+        (isLocalDev && /^(127\.0\.0\.1|localhost)$/i.test(parsedQr.hostname));
+      if (!allowedHost || qrUrl.length > 500) return jsonRes({ error: 'Invalid URL origin' }, 400);
       try {
         const dataUrl = await svgQrDataUrl(qrUrl, '#1e1b4b');
         return jsonRes({ dataUrl });
@@ -112,8 +151,10 @@ export default {
 
       const lobby = env.LOBBY_DO.getByName('global');
       const code = await lobby.allocateCode();
+      const authToken = crypto.randomUUID();
       const hostPlayer = {
         id: String(body.sessionId || crypto.randomUUID()),
+        authToken,
         socketId: null,
         name: cleanName,
         avatar: body.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)],
@@ -146,11 +187,15 @@ export default {
       const roomStub = env.ROOM_DO.getByName(code);
       const res = await roomStub.joinPlayer({
         sessionId: String(body.sessionId || crypto.randomUUID()),
+        authToken: body.authToken ? String(body.authToken) : null,
         name: body.name,
         avatar: body.avatar,
         seenPairKeys: body.seenPairKeys || [],
       });
-      if (res.error) return jsonRes(res, 400);
+      if (res.error) {
+        const status = /impersonation|token/i.test(res.error) ? 403 : 400;
+        return jsonRes(res, status);
+      }
       if (!res.reconnected) {
         await env.LOBBY_DO.getByName('global').incStat('totalPlayersJoined', 1);
       }
@@ -169,19 +214,22 @@ export default {
         const roomStub = env.ROOM_DO.getByName(matchCode);
         const res = await roomStub.joinPlayer({
           sessionId,
+          authToken: body.authToken ? String(body.authToken) : null,
           name: cleanName,
           avatar: body.avatar,
           seenPairKeys: body.seenPairKeys || [],
         });
         if (res.ok) {
           if (!res.reconnected) await lobby.incStat('totalPlayersJoined', 1);
-          return jsonRes({ ok: true, code: matchCode, matchedExisting: true });
+          return jsonRes({ ok: true, code: matchCode, authToken: res.authToken, matchedExisting: true });
         }
       }
 
       const code = await lobby.allocateCode();
+      const authToken = crypto.randomUUID();
       const hostPlayer = {
         id: sessionId,
+        authToken,
         socketId: null,
         name: cleanName,
         avatar: body.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)],
@@ -204,12 +252,13 @@ export default {
         lobby.incStat('totalRoomsCreated', 1),
         lobby.incStat('totalPlayersJoined', 1),
       ]);
-      return jsonRes({ ok: true, code, matchedExisting: false });
+      return jsonRes({ ok: true, code, authToken, matchedExisting: false });
     }
 
     // Static assets (public/)
     if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      return withSecurityHeaders(assetRes);
     }
     return new Response('Not found', { status: 404 });
   },

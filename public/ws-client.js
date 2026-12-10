@@ -10,6 +10,7 @@
       this.ws = null;
       this.roomCode = null;
       this.sessionId = null;
+      this.authToken = null;
       this.ackSeq = 1;
       this.sendQueue = [];
       this.pingTimer = null;
@@ -33,7 +34,7 @@
       }
     }
 
-    _connectRoom(code, sessionId) {
+    _connectRoom(code, sessionId, authToken) {
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
@@ -52,8 +53,14 @@
 
       this.roomCode = code;
       this.sessionId = sessionId;
+      if (authToken) {
+        this.authToken = authToken;
+        try { sessionStorage.setItem(`ti_tok_${code}`, authToken); } catch (_) {}
+      } else if (!this.authToken) {
+        try { this.authToken = sessionStorage.getItem(`ti_tok_${code}`) || ''; } catch (_) {}
+      }
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${location.host}/ws?room=${encodeURIComponent(code)}&sessionId=${encodeURIComponent(sessionId)}`;
+      const url = `${proto}//${location.host}/ws?room=${encodeURIComponent(code)}&sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(this.authToken || '')}`;
       const ws = new WebSocket(url);
       this.ws = ws;
 
@@ -101,7 +108,7 @@
         if (this.roomCode && this.sessionId) {
           this.reconnectTimer = setTimeout(() => {
             if (this.roomCode && this.sessionId) {
-              this._connectRoom(this.roomCode, this.sessionId);
+              this._connectRoom(this.roomCode, this.sessionId, this.authToken);
             }
           }, 1800);
         }
@@ -110,10 +117,17 @@
 
     async _httpRoomAction(endpoint, payload, cb) {
       try {
+        const bodyPayload = { ...(payload || {}) };
+        if (endpoint === '/api/rooms/join' && bodyPayload.code) {
+          try {
+            const saved = sessionStorage.getItem(`ti_tok_${String(bodyPayload.code).trim().toUpperCase()}`);
+            if (saved) bodyPayload.authToken = saved;
+          } catch (_) {}
+        }
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload || {}),
+          body: JSON.stringify(bodyPayload),
         });
         const data = await res.json();
         if (data.error) {
@@ -121,7 +135,7 @@
           return;
         }
         if (data.code) {
-          this._connectRoom(data.code, payload.sessionId || '');
+          this._connectRoom(data.code, payload.sessionId || '', data.authToken || null);
         }
         if (cb) cb(data);
       } catch (err) {

@@ -221,6 +221,8 @@ export class RoomDO extends DurableObject {
     const dummy = new Map();
     const room = createRoomObject(dummy, hostPlayer, lang || 'en');
     room.code = code;
+    room.aiPackCount = 0;
+    room.lastAiPackAt = 0;
     if (isPublic) {
       room.settings.isPublic = true;
       room.settings.mode = 'full';
@@ -229,10 +231,10 @@ export class RoomDO extends DurableObject {
     this.room = room;
     await this._saveRoom();
     await this._syncLobby();
-    return { ok: true, code: room.code };
+    return { ok: true, code: room.code, authToken: hostPlayer.authToken };
   }
 
-  async joinPlayer({ sessionId, name, avatar, seenPairKeys = [] }) {
+  async joinPlayer({ sessionId, authToken = null, name, avatar, seenPairKeys = [] }) {
     const room = await this._loadRoom();
     if (!room) return { error: 'Room not found — check the room code!' };
 
@@ -240,13 +242,16 @@ export class RoomDO extends DurableObject {
 
     const existing = room.players.find((p) => p.id === sessionId && !p.isBot);
     if (existing) {
+      if (existing.authToken && authToken !== existing.authToken) {
+        return { error: 'Session impersonation rejected (invalid token)' };
+      }
       existing.connected = true;
       if (name && String(name).trim()) existing.name = String(name).trim().slice(0, 18);
       if (avatar) existing.avatar = avatar;
       await this._saveRoom();
       await this._syncLobby();
       this._broadcastRoom();
-      return { ok: true, code: room.code, reconnected: true };
+      return { ok: true, code: room.code, authToken: existing.authToken, reconnected: true };
     }
 
     if (room.phase !== 'lobby') {
@@ -256,8 +261,10 @@ export class RoomDO extends DurableObject {
     if (!cleanName) return { error: 'Please enter a nickname!' };
     if (room.players.length >= 16) return { error: 'Room is full (max 16 players)!' };
 
+    const newToken = crypto.randomUUID();
     room.players.push({
       id: sessionId,
+      authToken: newToken,
       socketId: null,
       name: cleanName,
       avatar: avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)],
@@ -272,7 +279,7 @@ export class RoomDO extends DurableObject {
     await this._saveRoom();
     await this._syncLobby();
     this._broadcastRoom();
-    return { ok: true, code: room.code };
+    return { ok: true, code: room.code, authToken: newToken };
   }
 
   // ==========================================
@@ -284,9 +291,14 @@ export class RoomDO extends DurableObject {
       return new Response('Expected WebSocket', { status: 426 });
     }
     const sessionId = url.searchParams.get('sessionId') || '';
+    const token = url.searchParams.get('token') || '';
     const room = await this._loadRoom();
     if (!room) {
       return new Response('Room not found', { status: 404 });
+    }
+    const player = room.players.find((p) => p.id === sessionId && !p.isBot);
+    if (!player || (player.authToken && token !== player.authToken)) {
+      return new Response('Forbidden: invalid player token', { status: 403 });
     }
 
     const pair = new WebSocketPair();
@@ -295,20 +307,17 @@ export class RoomDO extends DurableObject {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ playerId: sessionId });
 
-    const player = room.players.find((p) => p.id === sessionId);
-    if (player) {
-      player.connected = true;
-      await this._saveRoom();
-      this.ctx.waitUntil(this._syncLobby());
-      server.send(
-        JSON.stringify({
-          type: 'event',
-          event: 'room_state',
-          payload: buildStateForPlayer(room, sessionId),
-        })
-      );
-      this._broadcastRoom();
-    }
+    player.connected = true;
+    await this._saveRoom();
+    this.ctx.waitUntil(this._syncLobby());
+    server.send(
+      JSON.stringify({
+        type: 'event',
+        event: 'room_state',
+        payload: buildStateForPlayer(room, sessionId),
+      })
+    );
+    this._broadcastRoom();
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -925,8 +934,17 @@ export class RoomDO extends DurableObject {
 
       case 'generate_ai_pack': {
         if (!isHost) return reply({ error: 'Host only' });
+        const now = Date.now();
+        if ((room.aiPackCount || 0) >= 5) {
+          return reply({ error: 'AI pack limit reached for this room (max 5)' });
+        }
+        if (now - (room.lastAiPackAt || 0) < 15000) {
+          return reply({ error: 'Please wait 15 seconds between AI pack generations' });
+        }
         const cleanTheme = String(payload.theme || '').trim().slice(0, 50);
         if (!cleanTheme) return reply({ error: 'Enter a theme first!' });
+        room.aiPackCount = (room.aiPackCount || 0) + 1;
+        room.lastAiPackAt = now;
         const pairs = await generateThemeWordPairs(cleanTheme, 8, room.settings.lang);
         for (const [wA, wB] of pairs) room.customPairs.push([wA, wB]);
         room.settings.useCustomOnly = true;
