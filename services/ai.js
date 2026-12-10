@@ -60,11 +60,17 @@ function getBotDisplayName(persona, lang = 'th') {
 }
 
 let aiHealthState = { healthy: null, lastError: null };
+let runtimeEnv = null;
+
+function setAiRuntimeEnv(env) {
+  runtimeEnv = env || null;
+}
 
 function getConfig() {
-  const apiKey = (process.env.OPENAI_API_KEY || '').trim();
-  const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
-  const model = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
+  const e = runtimeEnv || (typeof process !== 'undefined' ? process.env : {}) || {};
+  const apiKey = String(e.OPENAI_API_KEY || '').trim();
+  const baseUrl = String(e.OPENAI_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
+  const model = String(e.OPENAI_MODEL || 'gpt-4o-mini').trim();
   return { apiKey, baseUrl, model, enabled: Boolean(apiKey) };
 }
 
@@ -485,6 +491,7 @@ async function generatePrivateHint({ word, packName, cluesSoFar, lang = 'th' }) 
 module.exports = {
   BOT_PERSONAS,
   getBotDisplayName,
+  setAiRuntimeEnv,
   isAiConfigured,
   getAiStatus,
   generateBotClue,

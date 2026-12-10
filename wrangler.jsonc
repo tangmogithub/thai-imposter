@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whos-sus-game",
+  "main": "src/worker.js",
+  "routes": [
+    { "pattern": "sus.tangmo.top", "custom_domain": true }
+  ],
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM_DO", "class_name": "RoomDO" },
+      { "name": "LOBBY_DO", "class_name": "LobbyDO" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RoomDO", "LobbyDO"]
+    }
+  ],
+  "vars": {
+    "OPENAI_BASE_URL": "https://9router-production-f4bf.up.railway.app/v1",
+    "OPENAI_MODEL": "cx/gpt-6.1-sol",
+    "DONATE_KOFI_URL": "https://ko-fi.com/tangmomanchester"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true
+    }
+  }
+}
