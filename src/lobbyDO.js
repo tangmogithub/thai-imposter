@@ -34,7 +34,7 @@ export class LobbyDO extends DurableObject {
   }
 
   _pruneStale() {
-    const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+    const cutoff = Date.now() - 15 * 60 * 1000;
     this.ctx.storage.sql.exec('DELETE FROM rooms WHERE updated_at < ?', cutoff);
   }
 

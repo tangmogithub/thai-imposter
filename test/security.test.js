@@ -172,6 +172,13 @@ async function runIntegrationChecks(baseUrl) {
   assert(created.ok && created.code && created.authToken, `Room create missing code/authToken: ${createRes.body}`);
   const { code: roomCode, authToken } = created;
 
+  const afterCreateStatus = JSON.parse((await rawHttpRequest(`${origin}/api/status`)).body);
+  assert.strictEqual(
+    afterCreateStatus.onlinePlayers,
+    statusJson.onlinePlayers,
+    'HTTP room create without WebSocket must not inflate onlinePlayers'
+  );
+
   // 5. Reconnect impersonation without authToken or with wrong authToken must be rejected
   const noTokJoin = await rawHttpRequest(`${origin}/api/rooms/join`, {
     method: 'POST',

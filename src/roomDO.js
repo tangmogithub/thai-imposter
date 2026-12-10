@@ -150,7 +150,7 @@ export class RoomDO extends DurableObject {
           lang: room.settings.lang,
           isPublic: room.settings.isPublic,
           phase: room.phase,
-          playerCount: room.players.length,
+          playerCount: connectedHumans,
           mode: room.settings.mode,
         });
       }
@@ -245,7 +245,6 @@ export class RoomDO extends DurableObject {
       if (existing.authToken && authToken !== existing.authToken) {
         return { error: 'Session impersonation rejected (invalid token)' };
       }
-      existing.connected = true;
       if (name && String(name).trim()) existing.name = String(name).trim().slice(0, 18);
       if (avatar) existing.avatar = avatar;
       await this._saveRoom();
@@ -269,7 +268,7 @@ export class RoomDO extends DurableObject {
       name: cleanName,
       avatar: avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)],
       isBot: false,
-      connected: true,
+      connected: false,
       score: 0,
       role: null,
       word: null,
