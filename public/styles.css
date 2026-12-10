@@ -2067,3 +2067,91 @@ h1, h2, h3, .room-code-big, .secret-word-text, .btn {
   from { transform: scale(1); }
   to { transform: scale(1.08); }
 }
+
+/* Step-by-Step Interactive Practice Coach */
+.tutorial-coach {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #1e1b4b;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 #1e1b4b;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.tutorial-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tutorial-step-pill {
+  background: #1e1b4b;
+  color: #fde047;
+  font-family: 'Kanit', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+}
+.tutorial-skip-btn {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1.5px solid #cbd5e1;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tutorial-title {
+  font-family: 'Kanit', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1e1b4b;
+  margin-bottom: 4px;
+}
+.tutorial-body {
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: #334155;
+  margin-bottom: 6px;
+}
+.tutorial-honesty {
+  background: #ecfdf5;
+  border: 1.5px solid #34d399;
+  color: #065f46;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.tutorial-ui-hint {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px dashed #f59e0b;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #92400e;
+  font-weight: 600;
+}
+.tutorial-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+.tutorial-highlight {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+  border-radius: 18px;
+  animation: tutPulse 1.3s ease-in-out infinite;
+}
+@keyframes tutPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+}

@@ -8,7 +8,7 @@ import { LobbyDO } from './lobbyDO.js';
 
 export { RoomDO, LobbyDO };
 
-const APP_VERSION = 'v32';
+const APP_VERSION = 'v33';
 
 function jsonRes(data, status = 200) {
   return new Response(JSON.stringify(data), {

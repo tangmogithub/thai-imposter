@@ -59,6 +59,7 @@ const state = {
   replyTo: null,
   lastPenalty: null,
   donateConfig: null,
+  tutorial: { active: false, peeked: false, clued: false, voted: false },
 };
 
 function t(key) {
@@ -743,12 +744,13 @@ function initHome() {
     );
   });
 
-  // 1-Min Beginner Practice Mode (Solo + 3 bots + instant deal!)
+  // 1-Min Beginner Practice Mode (Solo + 3 bots + Full Mode + Step-by-Step Coach!)
   $('#btn-practice-mode')?.addEventListener('click', () => {
     const name = $('#input-name').value.trim() || 'Newbie';
     state.name = name;
     $('#input-name').value = name;
     localStorage.setItem('ti_name', name);
+    state.tutorial = { active: true, peeked: false, clued: false, voted: false };
     playSound('deal');
     socket.emit(
       'create_room',
@@ -757,8 +759,10 @@ function initHome() {
         if (res.error) return showToast(res.error);
         saveRoomUrl(res.code);
         socket.emit('fill_bots', {}, () => {
-          socket.emit('start_game', {}, (stRes) => {
-            if (stRes?.ok) showToast(t('toastPracticeReady'));
+          socket.emit('update_settings', { mode: 'full', turnSeconds: 60 }, () => {
+            socket.emit('start_game', {}, (stRes) => {
+              if (stRes?.ok) showToast(t('toastPracticeReady'));
+            });
           });
         });
       }
@@ -1184,6 +1188,10 @@ function initLobbyEvents() {
         playSound('sent');
         input.value = '';
         showToast(t('toastHintSent'));
+        if (state.tutorial.active) {
+          state.tutorial.clued = true;
+          updateTutorialCoach(state.room);
+        }
       });
     } else {
       socket.emit('send_chat', { text, replyTo: state.replyTo }, (res) => {
@@ -1353,6 +1361,10 @@ function initSecretCard() {
     if (!card.classList.contains('peeking')) {
       card.classList.add('peeking');
       playSound('peek');
+      if (state.tutorial.active && !state.tutorial.peeked) {
+        state.tutorial.peeked = true;
+        updateTutorialCoach(state.room);
+      }
     }
   };
   const endPeek = () => {
@@ -1612,6 +1624,8 @@ function renderGame(room) {
       $('#secret-tip').textContent = t('secretTipNormal');
     }
   }
+
+  updateTutorialCoach(room);
 
   clearInterval(state.timerInterval);
   state.timerInterval = null;
@@ -1991,7 +2005,11 @@ function renderFullVoting(panel, room, isHost) {
     btn.addEventListener('click', () => {
       playSound('vote');
       socket.emit('cast_vote', { targetId: btn.dataset.vote }, (res) => {
-        if (res.error) showToast(res.error);
+        if (res.error) return showToast(res.error);
+        if (state.tutorial.active) {
+          state.tutorial.voted = true;
+          updateTutorialCoach(state.room);
+        }
       });
     });
   });
@@ -2358,7 +2376,67 @@ socket.on('connect', () => {
 // ==========================================
 let deferredInstallPrompt = null;
 
-const APP_VERSION = 'v32';
+const APP_VERSION = 'v33';
+
+function closeTutorialCoach() {
+  state.tutorial.active = false;
+  $('#tutorial-coach')?.classList.add('hidden');
+  ['#secret-card', '#phase-panel', '#chat-card'].forEach((sel) => {
+    $(sel)?.classList.remove('tutorial-highlight');
+  });
+}
+
+function updateTutorialCoach(room) {
+  const coach = $('#tutorial-coach');
+  if (!coach) return;
+  const targets = ['#secret-card', '#phase-panel', '#chat-card'];
+  targets.forEach((sel) => $(sel)?.classList.remove('tutorial-highlight'));
+
+  if (!state.tutorial?.active || !room) {
+    coach.classList.add('hidden');
+    return;
+  }
+
+  coach.classList.remove('hidden');
+  const skipBtn = $('#btn-tutorial-skip');
+  if (skipBtn) skipBtn.textContent = t('tutSkip');
+  const doneBtn = $('#btn-tutorial-done');
+  if (doneBtn) doneBtn.textContent = t('tutDoneBtn');
+
+  let step = 1;
+  const phase = room.phase;
+  const isMyTurn = phase === 'full_speaking' && room.currentSpeakerId === state.sessionId;
+
+  if (phase === 'full_gameover' || phase === 'simple_reveal') {
+    step = 5;
+  } else if (phase === 'full_voting' || phase === 'full_mrwhite_guess') {
+    step = state.tutorial.voted ? 5 : 4;
+  } else if (isMyTurn && !state.tutorial.clued) {
+    step = 3;
+  } else if (state.tutorial.peeked) {
+    step = 2;
+  } else {
+    step = 1;
+  }
+
+  $('#tutorial-step-pill').textContent = tf('tutStepFmt', { n: step });
+  $('#tutorial-title').textContent = t(`tut${step}Title`);
+  $('#tutorial-body').textContent = t(`tut${step}Body`);
+  $('#tutorial-ui-hint').textContent = t(`tut${step}Ui`);
+
+  const honestyEl = $('#tutorial-honesty');
+  if (step === 3) {
+    honestyEl.textContent = t('tut3Honesty');
+    honestyEl.classList.remove('hidden');
+  } else {
+    honestyEl.classList.add('hidden');
+  }
+
+  $('#tutorial-actions').classList.toggle('hidden', step !== 5);
+
+  if (step === 1) $('#secret-card')?.classList.add('tutorial-highlight');
+  else if (step === 2 || step === 3 || step === 4) $('#phase-panel')?.classList.add('tutorial-highlight');
+}
 
 async function checkAppVersionAndClearCache() {
   try {
@@ -2469,6 +2547,8 @@ function initPWA() {
 (async function boot() {
   updateAudioIcons();
   initPWA();
+  $('#btn-tutorial-skip')?.addEventListener('click', closeTutorialCoach);
+  $('#btn-tutorial-done')?.addEventListener('click', closeTutorialCoach);
   await Promise.all([loadPacks(), loadLiveStats()]);
   initHome();
   initLobbyEvents();

@@ -18,13 +18,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Who’s Sus?" />
-  <link rel="manifest" href="/manifest.webmanifest?v=32" />
-  <link rel="apple-touch-icon" href="/icon-192.png?v=32" />
-  <link rel="icon" type="image/png" href="/icon-192.png?v=32" />
+  <link rel="manifest" href="/manifest.webmanifest?v=33" />
+  <link rel="apple-touch-icon" href="/icon-192.png?v=33" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=33" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=32" />
+  <link rel="stylesheet" href="/styles.css?v=33" />
 </head>
 <body>
   <canvas id="confetti-canvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
@@ -371,6 +371,21 @@
         </div>
       </div>
 
+      <!-- Step-by-Step Interactive Practice Coach -->
+      <div id="tutorial-coach" class="tutorial-coach hidden" aria-live="polite">
+        <div class="tutorial-top">
+          <span id="tutorial-step-pill" class="tutorial-step-pill">Step 1 / 5</span>
+          <button id="btn-tutorial-skip" type="button" class="tutorial-skip-btn">✕ Skip</button>
+        </div>
+        <div id="tutorial-title" class="tutorial-title"></div>
+        <div id="tutorial-body" class="tutorial-body"></div>
+        <div id="tutorial-honesty" class="tutorial-honesty hidden"></div>
+        <div id="tutorial-ui-hint" class="tutorial-ui-hint"></div>
+        <div id="tutorial-actions" class="tutorial-actions hidden">
+          <button id="btn-tutorial-done" type="button" class="btn btn-sm btn-primary"></button>
+        </div>
+      </div>
+
       <!-- Secret Word Card (Hold to Peek) -->
       <div id="secret-card-wrap" class="secret-card-wrap">
         <div class="pack-chip-row">
@@ -491,9 +506,9 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/ws-client.js?v=32"></script>
-  <script src="/i18n.js?v=32"></script>
-  <script src="/app.js?v=32"></script>
+  <script src="/ws-client.js?v=33"></script>
+  <script src="/i18n.js?v=33"></script>
+  <script src="/app.js?v=33"></script>
   <!-- Cloudflare Web Analytics -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "6a4267d087b1467f9c8f569953d05585"}'></script>
   <!-- End Cloudflare Web Analytics -->
