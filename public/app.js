@@ -2123,6 +2123,32 @@ function renderVoteResult(panel, room, isHost) {
   });
 }
 
+function shareChallengeResult(room) {
+  const w = room.winner || { title: "Who's Sus?" };
+  const me = room.players.find((p) => p.id === state.sessionId);
+  const myPts = me?.score ?? 0;
+  const grid = room.players
+    .map((p) => (p.role === 'imposter' || p.role === 'mrwhite' ? '🟥' : '🟩'))
+    .join('');
+  const url = `${window.location.origin}/`;
+  const text = [
+    `🕵️ Who's Sus? · ${tf('roundBadge', { n: room.roundNumber || 1 })}`,
+    `${me?.avatar || '🦊'} ${me?.name || state.name || 'Player'} · 🏆 ${myPts} ${t('ptsUnit')}`,
+    `${w.title}`,
+    grid,
+    `${t('shareChallengeLine')}\n${url}`,
+  ].join('\n');
+
+  if (navigator.share) {
+    navigator.share({ title: "Who's Sus?", text, url }).catch(() => {});
+    return;
+  }
+  navigator.clipboard?.writeText(text).then(
+    () => showToast(t('toastChallengeCopied')),
+    () => showToast(t('toastChallengeCopied'))
+  );
+}
+
 function renderGameOver(panel, room, isHost) {
   const w = room.winner || { team: 'civilian', title: 'Game Over!', reason: '', pointsAwarded: {} };
   const ranked = [...room.players].sort((a, b) => b.score - a.score);
@@ -2203,6 +2229,7 @@ function renderGameOver(panel, room, isHost) {
       </div>
 
       <div class="action-stack">
+        <button id="btn-share-challenge" class="btn btn-primary btn-block">${escapeHtml(t('btnShareChallenge'))}</button>
         <button id="btn-share-card" class="btn btn-mint btn-block">${escapeHtml(t('btnShareCard'))}</button>
       </div>
       <div class="donate-aftergame-box">
@@ -2225,6 +2252,10 @@ function renderGameOver(panel, room, isHost) {
   `;
 
   if (state.lastPenalty) renderPenaltyBanner(state.lastPenalty);
+  $('#btn-share-challenge')?.addEventListener('click', () => {
+    playSound('pop');
+    shareChallengeResult(room);
+  });
   $('#btn-share-card')?.addEventListener('click', () => {
     playSound('pop');
     downloadResultCard(room);
@@ -2376,7 +2407,7 @@ socket.on('connect', () => {
 // ==========================================
 let deferredInstallPrompt = null;
 
-const APP_VERSION = 'v34';
+const APP_VERSION = 'v35';
 
 function closeTutorialCoach() {
   state.tutorial.active = false;
