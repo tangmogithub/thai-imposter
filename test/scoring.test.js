@@ -4,6 +4,7 @@ const {
   buildMrWhiteGuessWin,
   applyWinnerPoints,
 } = require('../game/scoring');
+const { pickSpeakingOrder } = require('../game/roomManager');
 
 function mkPlayers(defs) {
   return defs.map(([id, role, eliminated = false]) => ({
@@ -118,4 +119,20 @@ console.log('\n🧮 Running Exhaustive Scoring Unit Tests...\n');
   console.log('✅ T5: Game Continues (2 Civilians vs 1 Imposter) -> returns null');
 }
 
-console.log('\n🎉 ALL 5 SCORING UNIT TEST SUITES PASSED!\n');
+// 6. pickSpeakingOrder returns string IDs (never null/undefined)
+{
+  const room = { settings: { allowImposterFirst: false } };
+  const players = mkPlayers([
+    ['p1', 'imposter', false],
+    ['p2', 'civilian', false],
+    ['p3', 'civilian', false],
+    ['p4', 'civilian', false],
+  ]);
+  const order = pickSpeakingOrder(room, players);
+  assert.strictEqual(order.length, 4);
+  assert(order.every((id) => typeof id === 'string' && id.length > 0), 'speakingOrder must contain string IDs');
+  assert.notStrictEqual(order[0], 'p1', 'imposter should not speak first when allowImposterFirst is false');
+  console.log('✅ T6: pickSpeakingOrder returns valid string IDs and respects allowImposterFirst');
+}
+
+console.log('\n🎉 ALL 6 UNIT TEST SUITES PASSED!\n');

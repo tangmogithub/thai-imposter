@@ -801,7 +801,7 @@ export class RoomDO extends DurableObject {
       }
     }
 
-    room.speakingOrder = pickSpeakingOrder(room, activePlayers).map((p) => p.id);
+    room.speakingOrder = pickSpeakingOrder(room, activePlayers);
     room.starterPlayerId = room.speakingOrder[0];
     room.currentSpeakerIndex = 0;
 
@@ -1146,7 +1146,7 @@ export class RoomDO extends DurableObject {
         if (room.phase !== 'simple_play') return reply({ error: 'Not in simple play' });
         const alive = room.players.filter((p) => p.connected);
         const order = pickSpeakingOrder(room, alive);
-        room.starterPlayerId = order[0]?.id || null;
+        room.starterPlayerId = order[0] || null;
         await this._broadcastAndSave();
         reply({ ok: true });
         return;
@@ -1217,7 +1217,7 @@ export class RoomDO extends DurableObject {
         if (room.phase !== 'full_vote_result') return reply({ error: 'Cannot continue' });
         const alive = room.players.filter((p) => !p.eliminated && p.connected);
         room.subRound += 1;
-        room.speakingOrder = pickSpeakingOrder(room, alive).map((p) => p.id);
+        room.speakingOrder = pickSpeakingOrder(room, alive);
         room.currentSpeakerIndex = 0;
         room.phase = 'full_speaking';
         await this._broadcastAndSave();

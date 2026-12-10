@@ -2376,7 +2376,7 @@ socket.on('connect', () => {
 // ==========================================
 let deferredInstallPrompt = null;
 
-const APP_VERSION = 'v33';
+const APP_VERSION = 'v34';
 
 function closeTutorialCoach() {
   state.tutorial.active = false;
@@ -2407,16 +2407,16 @@ function updateTutorialCoach(room) {
   const phase = room.phase;
   const isMyTurn = phase === 'full_speaking' && room.currentSpeakerId === state.sessionId;
 
-  if (phase === 'full_gameover' || phase === 'simple_reveal') {
+  if (phase === 'full_gameover' || phase === 'simple_reveal' || phase === 'full_vote_result') {
     step = 5;
   } else if (phase === 'full_voting' || phase === 'full_mrwhite_guess') {
     step = state.tutorial.voted ? 5 : 4;
+  } else if (!state.tutorial.peeked) {
+    step = 1;
   } else if (isMyTurn && !state.tutorial.clued) {
     step = 3;
-  } else if (state.tutorial.peeked) {
-    step = 2;
   } else {
-    step = 1;
+    step = 2;
   }
 
   $('#tutorial-step-pill').textContent = tf('tutStepFmt', { n: step });
